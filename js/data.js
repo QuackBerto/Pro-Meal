@@ -1,23 +1,23 @@
-// Datos base de NutriPlan Pro v4
+// Datos base de NutriPlan Pro v5
 export const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzaNefAA9szElDITz1Im4eS6RmlrbGv9sbC6gm3_flGa9aG_yYLmSJGJs3BJFbgKX9QOg/exec';
 
 export const DEFAULT_USERS = [
-  { id: 'u1', name: 'Usuario 1', pin: '1234', kcalGoal: 2100, waterGoal: 3000, startWeight: 98, goalWeight: 88, color: 'from-sky-500 to-blue-600' },
-  { id: 'u2', name: 'Usuario 2', pin: '5678', kcalGoal: 1800, waterGoal: 2500, startWeight: 75, goalWeight: 68, color: 'from-emerald-500 to-teal-600' }
+  { id: 'u1', name: 'Usuario 1', pin: '1234', kcalGoal: 2100, waterGoal: 3000, startWeight: 98, goalWeight: 88 },
+  { id: 'u2', name: 'Usuario 2', pin: '5678', kcalGoal: 1800, waterGoal: 2500, startWeight: 75, goalWeight: 68 }
 ];
 
 export const HABITS = [
-  { key: 'fibra', label: 'Chía / Linaza remojada + fruta', sub: 'Anti-estreñimiento' },
-  { key: 'caminata', label: 'Caminata 15 min post-comida', sub: 'Activa digestión e insulina' },
-  { key: 'entreno', label: 'Entrenamiento de fuerza', sub: 'Gym o calistenia' },
-  { key: 'ceroAzucar', label: 'Cero azúcar, pan y refresco', sub: 'Hígado limpio hoy' }
+  { key: 'fibra', label: 'Chía / Linaza remojada + fruta', sub: 'Anti-estreñimiento', icon: '🌱' },
+  { key: 'caminata', label: 'Caminata 15 min post-comida', sub: 'Digestión e insulina', icon: '🚶' },
+  { key: 'entreno', label: 'Entrenamiento de fuerza', sub: 'Gym o calistenia', icon: '💪' },
+  { key: 'ceroAzucar', label: 'Cero azúcar, pan y refresco', sub: 'Hígado limpio hoy', icon: '🛡️' }
 ];
 
 export const CATEGORY_THEME = {
-  Desayuno: { grad: 'from-amber-500/30 via-orange-500/15 to-slate-900', icon: '🥣', accent: 'text-amber-300' },
-  Comida:   { grad: 'from-emerald-500/30 via-teal-500/15 to-slate-900', icon: '🍲', accent: 'text-emerald-300' },
-  Cena:     { grad: 'from-indigo-500/30 via-sky-500/15 to-slate-900', icon: '🥗', accent: 'text-sky-300' },
-  Salsas:   { grad: 'from-rose-500/30 via-red-500/15 to-slate-900', icon: '🌶️', accent: 'text-rose-300' }
+  Desayuno: { grad: 'from-amber-500/25 via-orange-500/10 to-transparent', icon: '🥣', accent: 'text-amber-300', pill: 'bg-amber-500/15 text-amber-300' },
+  Comida:   { grad: 'from-emerald-500/25 via-teal-500/10 to-transparent', icon: '🍲', accent: 'text-emerald-300', pill: 'bg-emerald-500/15 text-emerald-300' },
+  Cena:     { grad: 'from-sky-500/25 via-indigo-500/10 to-transparent', icon: '🥗', accent: 'text-sky-300', pill: 'bg-sky-500/15 text-sky-300' },
+  Salsas:   { grad: 'from-rose-500/25 via-red-500/10 to-transparent', icon: '🌶️', accent: 'text-rose-300', pill: 'bg-rose-500/15 text-rose-300' }
 };
 
 export const BASE_SHOPPING_CATALOG = [
@@ -28,7 +28,7 @@ export const BASE_SHOPPING_CATALOG = [
   { id: 'yogur', name: 'Yogur griego natural sin azúcar (1 L)', price: 88, cat: 'Lácteo' },
   { id: 'papaya', name: 'Papaya / Manzanas (1.5 kg)', price: 65, cat: 'Fruta' },
   { id: 'frutos_rojos', name: 'Frutos rojos o plátano', price: 55, cat: 'Fruta' },
-  { id: 'avena_chia', name: 'Avena + Chía / Linaza (bolsas)', price: 68, cat: 'Fibra' },
+  { id: 'avena_chia', name: 'Avena + Chía / Linaza', price: 68, cat: 'Fibra' },
   { id: 'jitomate_tomate', name: 'Jitomate y tomate verde (1.5 kg)', price: 50, cat: 'Verdura' },
   { id: 'verduras_vapor', name: 'Calabaza, chayote y nopales', price: 65, cat: 'Verdura' },
   { id: 'espinaca_champi', name: 'Espinaca fresca y champiñones', price: 58, cat: 'Verdura' },
@@ -37,11 +37,11 @@ export const BASE_SHOPPING_CATALOG = [
   { id: 'arroz_papa', name: 'Arroz blanco o camote/papa (1 kg)', price: 38, cat: 'Carbohidrato' },
   { id: 'tortillas', name: 'Tortillas de maíz (1 kg)', price: 24, cat: 'Carbohidrato' },
   { id: 'basicos_sabor', name: 'Limones, ajo, cebolla, cilantro y epazote', price: 45, cat: 'Sabor sin sal' },
-  { id: 'especias', name: 'Especias sin sal (ajo/cebolla en polvo, comino, paprika)', price: 55, cat: 'Sabor sin sal' }
+  { id: 'especias', name: 'Especias sin sal (ajo/cebolla en polvo, comino)', price: 55, cat: 'Sabor sin sal' }
 ];
 
 export const RECIPES = [
-  { id: 'r1', cat: 'Desayuno', title: 'Bowl Digestivo de Yogur Griego, Papaya y Chía', time: '5 min', kcal: 340, prot: 22, fibra: 9, tag: 'Anti-estreñimiento', icon: '🥣', img: '', shopIds: ['yogur', 'papaya', 'avena_chia'], ing: ['1 taza yogur griego sin azúcar', '1 taza papaya picada', '3 cdas avena', '1 cda chía hidratada', 'Canela'], steps: ['Mezcla yogur con avena y canela.', 'Agrega papaya y chía hidratada encima.'] },
+  { id: 'r1', cat: 'Desayuno', title: 'Bowl Digestivo de Yogur, Papaya y Chía', time: '5 min', kcal: 340, prot: 22, fibra: 9, tag: 'Anti-estreñimiento', icon: '🥣', img: '', shopIds: ['yogur', 'papaya', 'avena_chia'], ing: ['1 taza yogur griego sin azúcar', '1 taza papaya picada', '3 cdas avena', '1 cda chía hidratada', 'Canela'], steps: ['Mezcla yogur con avena y canela.', 'Agrega papaya y chía hidratada encima.'] },
   { id: 'r2', cat: 'Desayuno', title: 'Avena Nocturna Manzana y Linaza', time: '5 min', kcal: 360, prot: 18, fibra: 10, tag: 'Listo al despertar', icon: '🍎', img: '', shopIds: ['yogur', 'papaya', 'avena_chia'], ing: ['½ taza avena', '½ taza yogur griego + ½ taza agua', '½ manzana picada', '1 cda linaza molida', 'Canela'], steps: ['Mezcla todo en un frasco la noche anterior.', 'Refrigera y disfruta frío por la mañana.'] },
   { id: 'r3', cat: 'Desayuno', title: 'Huevo a la Mexicana con Nopales Asados', time: '12 min', kcal: 310, prot: 26, fibra: 6, tag: 'Económico', icon: '🍳', img: '', shopIds: ['huevo', 'verduras_vapor', 'jitomate_tomate', 'tortillas'], ing: ['2 huevos + 2 claras', '1 taza nopales cocidos', '½ jitomate, cebolla y cilantro', 'Pimienta y ajo en polvo', '1 tortilla de maíz'], steps: ['Saltea cebolla y jitomate 2 min.', 'Agrega nopales y huevos batidos; sirve con 1 tortilla.'] },
   { id: 'r4', cat: 'Desayuno', title: 'Licuado Verde Proteico Desinflamatorio', time: '5 min', kcal: 290, prot: 20, fibra: 8, tag: 'Rápido', icon: '🥤', img: '', shopIds: ['yogur', 'espinaca_champi', 'papaya', 'avena_chia', 'basicos_sabor'], ing: ['1 taza yogur griego', '1 puño espinaca', '½ manzana verde y ¼ pepino', '1 cda chía + 1 taza agua + ½ limón'], steps: ['Licúa espinaca, pepino, manzana y agua.', 'Agrega yogur, chía y limón; pulsa 5 seg.'] },

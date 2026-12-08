@@ -1,16 +1,13 @@
-# NutriPlan Pro v4 (Multi-Usuario con PIN + Contador de Calorías IA)
+# NutriPlan Pro v5 (Rediseño Premium iOS & Android + Safe-Area Notch)
 
-## Qué incluye esta versión
-- **URL `/exec` ya integrada** por defecto en `js/data.js`: `https://script.google.com/macros/s/AKfycbzaNefAA9szElDITz1Im4eS6RmlrbGv9sbC6gm3_flGa9aG_yYLmSJGJs3BJFbgKX9QOg/exec`
-- **2 Perfiles Independientes con PIN:**
-  - Usuario 1 (PIN inicial `1234`, meta 2,100 kcal)
-  - Usuario 2 (PIN inicial `5678`, meta 1,800 kcal)
-  - Al entrar, cada persona puede cambiar su **nombre, PIN de 4 dígitos, meta de calorías, agua y peso** desde el engrane (⚙️).
-- **Diario de Comidas y Contador de Calorías (Pestaña Hoy):**
-  - Escribe lo que comiste y presiona **`✨ IA`** para que Gemini estime automáticamente las calorías y gramos de proteína, o regístralo manual.
-  - También puedes tocar **`+ Comí`** en cualquier receta del recetario para sumarla al instante.
-  - Barra visual que te avisa cuántas calorías te quedan (verde / amarillo / rojo si te pasas).
-
-## Importante al actualizar Google Apps Script
-1. Copia el nuevo `backend/Code.gs` en tu proyecto de Apps Script.
-2. Ve a **Implementar → Administrar implementaciones → Editar (lápiz) → Nueva versión** para que tu enlace `/exec` actualice a la versión multi-usuario.
+## Mejoras de Interfaz y Adaptación Móvil
+- **Cero traslape con el Notch / Dynamic Island (iPhone) y barra de gestos (Android):**
+  - Header superior con `padding-top: calc(env(safe-area-inset-top) + 12px)` y degradado translúcido.
+  - Pantalla de PIN, Bottom Sheets y notificaciones *Toast* aislados con `env(safe-area-inset-top)` y `env(safe-area-inset-bottom)`.
+  - Inputs en `16px` para evitar el auto-zoom accidental de Safari en iPhone.
+- **Diseño nativo renovado:**
+  - Tipografía **Plus Jakarta Sans** con números tabulares (`tabular-nums`).
+  - Fondo oscuro con iluminación ambiental sutil, tarjetas *Apple Glass* con bisel superior y **Dock flotante inferior**.
+  - **Bottom Sheets** deslizables para registrar comidas, usar el Chef IA y editar tu perfil/PIN sin saturar la pantalla principal.
+  - Teclado de **PIN estilo iOS** con botones circulares táctiles.
+  - **Viewfinder de cámara** con esquinas iluminadas y láser animado en el Escáner IA.

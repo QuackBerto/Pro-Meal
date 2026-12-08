@@ -1,71 +1,372 @@
 :root {
-  --bg: #080D18;
-  --card: #101A2B;
-  --accent: #0070D1;
+  --bg: #060A13;
+  --surface: rgba(16, 25, 43, 0.78);
+  --surface-strong: rgba(19, 30, 52, 0.92);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-top: rgba(255, 255, 255, 0.14);
+  --accent: #0A84FF;
+  --accent-glow: rgba(10, 132, 255, 0.35);
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
 }
 
-* { -webkit-tap-highlight-color: transparent; user-select: none; }
-input, textarea, select { user-select: text; }
+* {
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+}
 
 html, body {
-  background: var(--bg);
-  color: #F1F5F9;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-  overscroll-behavior-y: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
   height: 100%;
+  height: 100dvh;
+  background-color: var(--bg);
+  color: #F8FAFC;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  overscroll-behavior: none;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* Previene el auto-zoom molesto de Safari en iPhone al tocar inputs */
+input, textarea, select {
+  user-select: text;
+  font-size: 16px !important;
+}
+
+/* Fondo ambiental sutil tipo Apple Fitness / iOS Dark */
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(10, 132, 255, 0.18), transparent 65%),
+    radial-gradient(ellipse 60% 40% at 95% 20%, rgba(16, 185, 129, 0.10), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 5% 85%, rgba(56, 189, 248, 0.08), transparent 60%);
+}
+
+/* Contenedor responsivo: edge-to-edge en móvil, centrado elegante en tablet/PC */
+.viewport-frame {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 480px;
+  height: 100dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
-.app-shell {
+/* Lock Screen con safe-areas reales para iPhone Notch/Dynamic Island y Android */
+.lock-screen {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 480px;
   height: 100dvh;
+  margin: 0 auto;
+  padding-top: calc(var(--sat) + 24px);
+  padding-bottom: calc(var(--sab) + 24px);
+  padding-left: calc(var(--sal) + 24px);
+  padding-right: calc(var(--sar) + 24px);
   display: flex;
   flex-direction: column;
-  padding-top: env(safe-area-inset-top);
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
 }
 
+/* Header fijo con protección estricta contra Notch y Dynamic Island */
+.app-header {
+  flex-shrink: 0;
+  padding-top: calc(var(--sat) + 12px);
+  padding-bottom: 12px;
+  padding-left: calc(var(--sal) + 20px);
+  padding-right: calc(var(--sar) + 20px);
+  background: linear-gradient(180deg, rgba(6, 10, 19, 0.96) 0%, rgba(6, 10, 19, 0.82) 78%, rgba(6, 10, 19, 0) 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  z-index: 20;
+}
+
+/* Área de scroll con margen inferior generoso para la barra flotante + gesture bar */
 .scroll-area {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  padding-left: calc(var(--sal) + 18px);
+  padding-right: calc(var(--sar) + 18px);
+  padding-top: 4px;
+  padding-bottom: calc(116px + var(--sab));
 }
 
-.scroll-area::-webkit-scrollbar, .no-scrollbar::-webkit-scrollbar { display: none; }
-
-.glass {
-  background: rgba(16, 26, 43, 0.82);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+.scroll-area::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-.tab-view { display: none; animation: fadeSlide 0.26s cubic-bezier(0.16, 1, 0.3, 1); }
-.tab-view.active { display: block; }
-
-@keyframes fadeSlide {
-  from { opacity: 0; transform: translateY(10px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+/* Tarjetas estilo Apple Glass con luz superior sutil */
+.card {
+  background: var(--surface);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--border);
+  box-shadow:
+    inset 0 1px 0 0 var(--border-top),
+    0 12px 32px -12px rgba(0, 0, 0, 0.55);
+  border-radius: 26px;
 }
 
-.pressable { transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease; }
-.pressable:active { transform: scale(0.95); }
+.card-soft {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 18px;
+}
 
-.ring-progress { transition: stroke-dashoffset 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+/* Barra de navegación inferior adaptada a iPhone Home Indicator y Android */
+.bottom-dock-wrap {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  padding-left: calc(var(--sal) + 14px);
+  padding-right: calc(var(--sar) + 14px);
+  padding-bottom: calc(var(--sab) + 10px);
+  padding-top: 8px;
+  background: linear-gradient(0deg, rgba(6, 10, 19, 0.98) 35%, rgba(6, 10, 19, 0.72) 80%, rgba(6, 10, 19, 0) 100%);
+  z-index: 40;
+  pointer-events: none;
+}
+
+.bottom-dock {
+  pointer-events: auto;
+  background: rgba(16, 25, 43, 0.9);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 18px 36px rgba(0, 0, 0, 0.65);
+  border-radius: 28px;
+  height: 66px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  padding: 0 6px;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 52px;
+  border-radius: 20px;
+  color: #7C8BA1;
+  transition: color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+}
+
+.nav-item.active {
+  color: #38BDF8;
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.nav-item:active {
+  transform: scale(0.92);
+}
+
+.scan-fab {
+  width: 54px;
+  height: 54px;
+  margin: -18px auto 0 auto;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #0A84FF 0%, #38BDF8 100%);
+  box-shadow:
+    0 10px 24px rgba(10, 132, 255, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.scan-fab:active {
+  transform: scale(0.91);
+}
+
+/* Bottom Sheet Modals (iOS / Android Native Feel) */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 15, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-top: calc(var(--sat) + 20px);
+}
+
+.sheet-panel {
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100dvh - var(--sat) - 24px);
+  overflow-y: auto;
+  background: #0E1728;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 30px 30px 0 0;
+  padding: 14px 20px calc(var(--sab) + 22px) 20px;
+  box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.65);
+  animation: sheetUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sheet-handle {
+  width: 40px;
+  height: 4.5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 0 auto 14px auto;
+}
+
+@keyframes sheetUp {
+  from { transform: translateY(48px); opacity: 0.4; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* Toast seguro debajo del Notch / Dynamic Island */
+.toast-pill {
+  position: fixed;
+  top: calc(var(--sat) + 14px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #F8FAFC;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s ease, transform 0.24s ease;
+  z-index: 80;
+  white-space: nowrap;
+  max-width: 90vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toast-pill.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Transiciones y micro-interacciones */
+.tab-view {
+  display: none;
+  animation: tabEnter 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tab-view.active {
+  display: block;
+}
+
+@keyframes tabEnter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pressable {
+  transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.pressable:active {
+  transform: scale(0.96);
+}
+
+.ring-progress {
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Viewfinder del Escáner */
+.viewfinder-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: rgba(56, 189, 248, 0.75);
+  border-style: solid;
+  pointer-events: none;
+}
 
 @keyframes scanLine {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(210px); }
+  0%, 100% { transform: translateY(6px); }
+  50% { transform: translateY(205px); }
 }
-.scanner-beam { animation: scanLine 2s ease-in-out infinite; box-shadow: 0 0 18px 2px #38BDF8; }
 
-@keyframes drawLine { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
-.chart-line-anim { stroke-dasharray: 1000; animation: drawLine 1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.scanner-beam {
+  animation: scanLine 2s ease-in-out infinite;
+  box-shadow: 0 0 20px 3px #38BDF8;
+}
+
+@keyframes drawLine {
+  from { stroke-dashoffset: 1000; }
+  to { stroke-dashoffset: 0; }
+}
+
+.chart-line-anim {
+  stroke-dasharray: 1000;
+  animation: drawLine 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
 
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-8px); }
   75% { transform: translateX(8px); }
 }
-.shake { animation: shake 0.28s ease-in-out; }
 
-.bottom-nav { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.shake {
+  animation: shake 0.28s ease-in-out;
+}
+
+/* PIN Pad estilo iOS */
+.pin-key {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 24px;
+  font-weight: 600;
+  color: #F8FAFC;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.pin-key:active {
+  transform: scale(0.92);
+  background: rgba(56, 189, 248, 0.24);
+}

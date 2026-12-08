@@ -4,31 +4,38 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#080D18" />
+  <meta name="apple-mobile-web-app-title" content="NutriPlan" />
+  <meta name="theme-color" content="#060A13" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/styles.css" />
-  <title>NutriPlan Pro v4</title>
+  <title>NutriPlan Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body>
+  <div class="ambient-bg"></div>
 
-  <!-- PANTALLA DE SELECCIÓN DE PERFIL Y PIN -->
-  <div id="lockScreen" class="h-[100dvh] flex flex-col items-center justify-center px-6">
-    <div id="userSelectStep" class="w-full max-w-sm space-y-6 text-center">
-      <div class="space-y-1">
-        <p class="text-[11px] uppercase tracking-widest text-sky-400 font-semibold">NutriPlan Pro</p>
-        <h1 class="text-2xl font-bold">¿Quién va a entrar?</h1>
-        <p class="text-xs text-slate-400">Cada perfil guarda su progreso, calorías y estudios por separado.</p>
+  <!-- PANTALLA DE PERFILES Y PIN (Con safe-area para Notch / Dynamic Island) -->
+  <div id="lockScreen" class="lock-screen">
+    <div id="userSelectStep" class="w-full max-w-sm space-y-7 text-center">
+      <div class="space-y-2">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/30 text-xl">🩺</div>
+        <p class="text-[11px] uppercase tracking-[0.2em] text-sky-400 font-bold">NutriPlan Pro</p>
+        <h1 class="text-2xl font-extrabold tracking-tight text-white">Selecciona tu perfil</h1>
+        <p class="text-xs text-slate-400 leading-relaxed">Cada persona lleva sus calorías, progreso y estudios de forma privada.</p>
       </div>
       <div id="userCards" class="grid grid-cols-2 gap-4"></div>
-      <p class="text-[11px] text-slate-500">PIN inicial: Usuario 1 (<strong class="text-slate-300">1234</strong>) · Usuario 2 (<strong class="text-slate-300">5678</strong>)<br>Puedes cambiar nombre y PIN en ⚙️ al entrar.</p>
+      <p class="text-[11px] text-slate-500">PIN inicial: <strong class="text-slate-300">1234</strong> y <strong class="text-slate-300">5678</strong> · Editables en ⚙️</p>
     </div>
 
     <div id="pinPadStep" class="hidden w-full max-w-xs space-y-6 text-center">
-      <div class="space-y-1">
-        <button onclick="window.app.backToUsers()" class="text-xs text-sky-400 font-semibold mb-2">← Cambiar perfil</button>
-        <h2 id="pinUserTitle" class="text-xl font-bold">Usuario</h2>
+      <div class="space-y-1.5">
+        <button onclick="window.app.backToUsers()" class="pressable inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/5 text-xs text-sky-400 font-semibold mb-1">← Perfiles</button>
+        <h2 id="pinUserTitle" class="text-2xl font-extrabold text-white">Usuario</h2>
         <p class="text-xs text-slate-400">Ingresa tu PIN de 4 dígitos</p>
       </div>
       <div id="pinDots" class="flex justify-center gap-4 py-2">
@@ -37,167 +44,184 @@
         <span class="w-3.5 h-3.5 rounded-full bg-white/15"></span>
         <span class="w-3.5 h-3.5 rounded-full bg-white/15"></span>
       </div>
-      <div class="grid grid-cols-3 gap-3">
-        <button onclick="window.app.pressPin(1)" class="pressable glass h-14 rounded-2xl text-lg font-bold">1</button>
-        <button onclick="window.app.pressPin(2)" class="pressable glass h-14 rounded-2xl text-lg font-bold">2</button>
-        <button onclick="window.app.pressPin(3)" class="pressable glass h-14 rounded-2xl text-lg font-bold">3</button>
-        <button onclick="window.app.pressPin(4)" class="pressable glass h-14 rounded-2xl text-lg font-bold">4</button>
-        <button onclick="window.app.pressPin(5)" class="pressable glass h-14 rounded-2xl text-lg font-bold">5</button>
-        <button onclick="window.app.pressPin(6)" class="pressable glass h-14 rounded-2xl text-lg font-bold">6</button>
-        <button onclick="window.app.pressPin(7)" class="pressable glass h-14 rounded-2xl text-lg font-bold">7</button>
-        <button onclick="window.app.pressPin(8)" class="pressable glass h-14 rounded-2xl text-lg font-bold">8</button>
-        <button onclick="window.app.pressPin(9)" class="pressable glass h-14 rounded-2xl text-lg font-bold">9</button>
+      <div class="grid grid-cols-3 gap-y-3.5 gap-x-4 pt-1">
+        <button onclick="window.app.pressPin(1)" class="pin-key">1</button>
+        <button onclick="window.app.pressPin(2)" class="pin-key">2</button>
+        <button onclick="window.app.pressPin(3)" class="pin-key">3</button>
+        <button onclick="window.app.pressPin(4)" class="pin-key">4</button>
+        <button onclick="window.app.pressPin(5)" class="pin-key">5</button>
+        <button onclick="window.app.pressPin(6)" class="pin-key">6</button>
+        <button onclick="window.app.pressPin(7)" class="pin-key">7</button>
+        <button onclick="window.app.pressPin(8)" class="pin-key">8</button>
+        <button onclick="window.app.pressPin(9)" class="pin-key">9</button>
         <div></div>
-        <button onclick="window.app.pressPin(0)" class="pressable glass h-14 rounded-2xl text-lg font-bold">0</button>
-        <button onclick="window.app.backspacePin()" class="pressable glass h-14 rounded-2xl text-base font-bold text-slate-300">⌫</button>
+        <button onclick="window.app.pressPin(0)" class="pin-key">0</button>
+        <button onclick="window.app.backspacePin()" class="pin-key text-lg text-slate-300">⌫</button>
       </div>
     </div>
   </div>
 
   <!-- APP PRINCIPAL -->
-  <div id="appShell" class="hidden app-shell">
-    <header class="px-5 pt-3 pb-3 flex items-center justify-between">
-      <div>
+  <div id="appShell" class="hidden viewport-frame">
+    <!-- Header protegido contra Notch / Dynamic Island -->
+    <header class="app-header flex items-center justify-between gap-3">
+      <div class="min-w-0">
         <div class="flex items-center gap-2">
-          <span id="activeUserBadge" class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-bold">Usuario</span>
-          <button onclick="window.app.logoutUser()" class="text-[10px] text-slate-400 underline">Cambiar</button>
+          <span id="activeUserBadge" class="text-[10px] uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/25 text-sky-300 font-bold">Usuario</span>
+          <button onclick="window.app.logoutUser()" class="text-[11px] text-slate-400 hover:text-white font-medium">Cambiar</button>
         </div>
-        <h1 id="headerTitle" class="text-xl font-bold tracking-tight mt-0.5">Resumen de Hoy</h1>
+        <h1 id="headerTitle" class="text-xl font-extrabold tracking-tight text-white mt-0.5 truncate">Resumen de Hoy</h1>
       </div>
-      <button onclick="window.app.openSettings()" class="pressable glass w-10 h-10 rounded-full flex items-center justify-center text-slate-300" aria-label="Configuración">
+      <button onclick="window.app.openSettings()" class="pressable w-10 h-10 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center text-slate-300 shrink-0" aria-label="Configuración">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
     </header>
 
-    <main class="scroll-area px-5 space-y-5">
+    <main id="mainScroll" class="scroll-area space-y-4">
 
-      <!-- TAB 1: HOY (CALORÍAS + AGUA + HÁBITOS + BITÁCORA) -->
+      <!-- TAB 1: HOY -->
       <section id="tab-hoy" class="tab-view active space-y-4">
-        <!-- Contador de Calorías y Diario de Comidas -->
-        <div class="glass rounded-3xl p-5 space-y-3">
-          <div class="flex justify-between items-end">
-            <div>
-              <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Control de Calorías Hoy</p>
-              <div class="flex items-baseline gap-1.5 mt-0.5">
-                <span id="kcalConsumed" class="text-2xl font-bold text-white">0</span>
-                <span id="kcalGoalText" class="text-xs text-slate-400">/ 2100 kcal</span>
-              </div>
-            </div>
-            <span id="protConsumed" class="px-2.5 py-1 rounded-full bg-white/5 text-[11px] font-semibold text-emerald-300">0 g prot</span>
-          </div>
-          <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
-            <div id="kcalBar" class="h-full bg-emerald-400 transition-all duration-500" style="width: 0%"></div>
-          </div>
-          <p id="kcalRemaining" class="text-[11px] font-semibold text-emerald-300"></p>
-
-          <!-- Formulario rápido de comida + botón IA -->
-          <div class="space-y-2 pt-2 border-t border-white/10">
-            <div class="flex gap-1.5">
-              <input id="mealNameInput" type="text" placeholder="¿Qué comiste? (ej. 2 huevos con nopales)" class="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
-              <button id="aiEstBtn" onclick="window.app.estimateMealWithAI()" class="pressable px-3 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold shrink-0">✨ IA</button>
-            </div>
-            <div class="grid grid-cols-3 gap-1.5">
-              <select id="mealMomentoInput" class="bg-slate-900 border border-white/10 rounded-xl px-2 py-2 text-[11px] text-white">
-                <option>Desayuno</option><option selected>Comida</option><option>Cena</option><option>Colación</option>
-              </select>
-              <input id="mealKcalInput" type="number" min="0" placeholder="Kcal" class="bg-white/5 border border-white/10 rounded-xl px-2.5 py-2 text-xs text-white" />
-              <input id="mealProtInput" type="number" min="0" placeholder="Prot (g)" class="bg-white/5 border border-white/10 rounded-xl px-2.5 py-2 text-xs text-white" />
-            </div>
-            <button onclick="window.app.addMealManual()" class="pressable w-full bg-[#0070D1] text-white text-xs font-semibold py-2.5 rounded-xl">+ Registrar Comida</button>
-          </div>
-
-          <div id="mealsTodayList" class="space-y-1.5 pt-1"></div>
-        </div>
-
-        <!-- Hidratación -->
-        <div class="glass rounded-3xl p-5 flex items-center justify-between gap-4">
-          <div class="relative w-24 h-24 flex items-center justify-center shrink-0">
-            <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r="42" stroke="rgba(255,255,255,0.08)" stroke-width="8" fill="none" />
-              <circle id="waterRing" class="ring-progress" cx="50" cy="50" r="42" stroke="#0070D1" stroke-width="8" stroke-linecap="round" fill="none" stroke-dasharray="263.89" stroke-dashoffset="263.89" />
+        <!-- Hero Card: Calorías con Anillo SVG + Proteína -->
+        <div class="card p-5 flex items-center gap-5">
+          <div class="relative w-28 h-28 flex items-center justify-center shrink-0">
+            <svg class="w-28 h-28 -rotate-90" viewBox="0 0 108 108">
+              <circle cx="54" cy="54" r="46" stroke="rgba(255,255,255,0.08)" stroke-width="9" fill="none" />
+              <circle id="kcalRing" class="ring-progress" cx="54" cy="54" r="46" stroke="#34D399" stroke-width="9" stroke-linecap="round" fill="none" stroke-dasharray="289.02" stroke-dashoffset="289.02" />
             </svg>
             <div class="absolute text-center">
-              <div id="waterLiters" class="text-base font-bold">0.0 L</div>
-              <div id="waterGoalLabel" class="text-[9px] text-slate-400">Meta 3.0 L</div>
+              <div id="kcalConsumed" class="text-xl font-extrabold text-white tabular-nums leading-none">0</div>
+              <div id="kcalGoalText" class="text-[10px] text-slate-400 mt-1 tabular-nums">de 2100</div>
             </div>
           </div>
-          <div class="flex-1 space-y-2.5">
-            <h2 class="font-semibold text-sm">Hidratación Diaria</h2>
-            <div class="flex gap-2">
-              <button onclick="window.app.addWater(250)" class="pressable flex-1 bg-[#0070D1] text-white text-xs font-semibold py-2 rounded-xl">+250 ml</button>
-              <button onclick="window.app.addWater(500)" class="pressable flex-1 bg-white/10 text-white text-xs font-semibold py-2 rounded-xl">+500 ml</button>
-              <button onclick="window.app.addWater(-250)" class="pressable w-9 bg-white/5 text-slate-400 text-xs font-bold rounded-xl">−</button>
+          <div class="flex-1 min-w-0 space-y-2.5">
+            <div id="kcalStatusPill" class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300">Quedan 2100 kcal</div>
+            <div class="flex items-center justify-between text-xs pt-0.5">
+              <span class="text-slate-400">Proteína hoy</span>
+              <strong id="protConsumed" class="text-emerald-300 tabular-nums">0 g</strong>
             </div>
+            <button onclick="window.app.openMealSheet()" class="pressable w-full bg-[#0A84FF] hover:bg-blue-500 text-white text-xs font-bold py-2.5 rounded-xl shadow-md shadow-blue-500/25">
+              + Agregar Comida
+            </button>
           </div>
         </div>
 
-        <!-- Hábitos -->
-        <div class="glass rounded-3xl p-5 space-y-3">
+        <!-- Bento: Hidratación compacta y elegante -->
+        <div class="card p-4 space-y-3">
           <div class="flex items-center justify-between">
-            <h2 class="font-semibold text-sm uppercase tracking-wider text-slate-300">Protocolo Diario</h2>
-            <span id="syncBadge" class="text-[11px] text-emerald-400 font-medium">Local</span>
+            <div class="flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center text-base">💧</span>
+              <div>
+                <h2 class="text-sm font-bold text-white leading-tight">Hidratación</h2>
+                <p id="waterGoalLabel" class="text-[11px] text-slate-400">Meta 3.0 L</p>
+              </div>
+            </div>
+            <div id="waterLiters" class="text-lg font-extrabold text-sky-300 tabular-nums">0.00 L</div>
+          </div>
+          <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden">
+            <div id="waterBar" class="h-full bg-gradient-to-r from-sky-400 to-blue-500 transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="window.app.addWater(250)" class="pressable py-2 rounded-xl bg-sky-500/15 border border-sky-400/25 text-sky-300 text-xs font-bold">+250 ml</button>
+            <button onclick="window.app.addWater(500)" class="pressable py-2 rounded-xl bg-white/[0.06] text-white text-xs font-bold">+500 ml</button>
+            <button onclick="window.app.addWater(-250)" class="pressable py-2 rounded-xl bg-white/[0.04] text-slate-400 text-xs font-bold">−250</button>
+          </div>
+        </div>
+
+        <!-- Diario de Comidas de Hoy -->
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white">Comidas de Hoy</h2>
+            <span id="mealsCountBadge" class="text-[11px] text-slate-400 font-medium">0 hoy</span>
+          </div>
+          <div id="mealsTodayList" class="space-y-2"></div>
+        </div>
+
+        <!-- Protocolo Diario -->
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white">Hábitos Clave</h2>
+            <span id="syncBadge" class="text-[11px] text-emerald-400 font-semibold">Local</span>
           </div>
           <div id="habitsList" class="space-y-2"></div>
         </div>
 
         <!-- Bitácora Digestiva -->
-        <div class="glass rounded-3xl p-5 space-y-3">
-          <h2 class="font-semibold text-sm uppercase tracking-wider text-slate-300">Bitácora Digestiva</h2>
-          <div>
-            <p class="text-xs text-slate-400 mb-2">Inflamación (1 = plano, 5 = muy inflamado)</p>
-            <div id="inflamacionButtons" class="flex gap-2"></div>
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white">Bitácora Digestiva</h2>
+            <span class="text-[10px] text-slate-400">1 plano · 5 inflamado</span>
           </div>
-          <button id="transitoBtn" onclick="window.app.toggleTransito()" class="pressable w-full py-2.5 rounded-xl text-xs font-semibold bg-white/5 text-slate-300"></button>
+          <div id="inflamacionButtons" class="flex gap-2"></div>
+          <button id="transitoBtn" onclick="window.app.toggleTransito()" class="pressable w-full py-2.5 rounded-xl text-xs font-semibold"></button>
         </div>
 
         <!-- Consulta Semanal IA -->
         <div class="space-y-3">
-          <button id="weeklyReportBtn" onclick="window.app.generateWeeklyReport()" class="pressable w-full glass border border-sky-500/30 text-sky-300 font-semibold text-xs py-3.5 rounded-2xl">🩺 Generar Consulta Semanal IA</button>
-          <div id="weeklyReportBox" class="hidden glass rounded-3xl p-5 space-y-3"></div>
+          <button id="weeklyReportBtn" onclick="window.app.generateWeeklyReport()" class="pressable w-full card border-sky-500/30 py-3.5 text-sky-300 font-bold text-xs">
+            🩺 Generar Consulta Semanal IA
+          </button>
+          <div id="weeklyReportBox" class="hidden card p-5 space-y-3"></div>
         </div>
       </section>
 
       <!-- TAB 2: ESCÁNER IA -->
       <section id="tab-scanner" class="tab-view space-y-4">
-        <div class="glass rounded-3xl p-5 text-center space-y-4">
-          <div class="space-y-2">
-            <h2 class="text-lg font-bold">Escáner Clínico IA</h2>
-            <div class="bg-slate-950/60 p-1 rounded-2xl grid grid-cols-3 gap-1">
-              <button id="scanMode-label" onclick="window.app.setScanMode('label')" class="pressable py-2 rounded-xl text-[11px] font-semibold bg-[#0070D1] text-white">Etiqueta</button>
-              <button id="scanMode-meal" onclick="window.app.setScanMode('meal')" class="pressable py-2 rounded-xl text-[11px] font-semibold text-slate-400">Platillo</button>
-              <button id="scanMode-menu" onclick="window.app.setScanMode('menu')" class="pressable py-2 rounded-xl text-[11px] font-semibold text-slate-400">Menú Rest.</button>
+        <div class="card p-5 text-center space-y-4">
+          <div class="space-y-2.5">
+            <div class="bg-slate-950/70 p-1 rounded-2xl grid grid-cols-3 gap-1 border border-white/5">
+              <button id="scanMode-label" onclick="window.app.setScanMode('label')" class="pressable py-2 rounded-xl text-xs font-semibold bg-[#0A84FF] text-white shadow-sm">Etiqueta</button>
+              <button id="scanMode-meal" onclick="window.app.setScanMode('meal')" class="pressable py-2 rounded-xl text-xs font-semibold text-slate-400">Platillo</button>
+              <button id="scanMode-menu" onclick="window.app.setScanMode('menu')" class="pressable py-2 rounded-xl text-xs font-semibold text-slate-400">Menú Rest.</button>
             </div>
-            <p id="scanModeHint" class="text-xs text-slate-400">Enfoca la tabla nutrimental o lista de ingredientes del súper.</p>
+            <p id="scanModeHint" class="text-xs text-slate-400 leading-snug">Enfoca la tabla nutrimental o lista de ingredientes del súper.</p>
           </div>
-          <div id="scanPreviewBox" class="relative w-full h-56 rounded-2xl bg-slate-900/80 border border-dashed border-slate-700 flex flex-col items-center justify-center overflow-hidden">
+
+          <!-- Viewfinder con esquinas tipo cámara -->
+          <div id="scanPreviewBox" class="relative w-full h-56 rounded-2xl bg-slate-950/90 border border-white/10 flex flex-col items-center justify-center overflow-hidden">
+            <span class="viewfinder-corner top-3 left-3 border-t-2 border-l-2 rounded-tl-lg"></span>
+            <span class="viewfinder-corner top-3 right-3 border-t-2 border-r-2 rounded-tr-lg"></span>
+            <span class="viewfinder-corner bottom-3 left-3 border-b-2 border-l-2 rounded-bl-lg"></span>
+            <span class="viewfinder-corner bottom-3 right-3 border-b-2 border-r-2 rounded-br-lg"></span>
             <img id="scanPreviewImg" class="hidden w-full h-full object-cover" alt="Vista previa" />
-            <div id="scanLaser" class="hidden absolute inset-x-0 top-0 h-0.5 bg-sky-400 scanner-beam"></div>
-            <div id="scanPlaceholder" class="text-slate-400 space-y-2 px-4"><p class="text-xs">Listo para analizar con Gemini Vision</p></div>
+            <div id="scanLaser" class="hidden absolute inset-x-3 top-0 h-0.5 bg-sky-400 scanner-beam"></div>
+            <div id="scanPlaceholder" class="text-slate-400 space-y-2 px-6">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+              </div>
+              <p class="text-xs font-medium text-slate-300">Listo para escanear con IA</p>
+            </div>
           </div>
+
           <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="window.app.handleImageSelected(event)" />
           <input id="galleryInput" type="file" accept="image/*" class="hidden" onchange="window.app.handleImageSelected(event)" />
+
           <div class="grid grid-cols-2 gap-3">
-            <button onclick="document.getElementById('cameraInput').click()" class="pressable bg-[#0070D1] text-white font-semibold text-sm py-3 rounded-2xl">Usar Cámara</button>
-            <button onclick="document.getElementById('galleryInput').click()" class="pressable bg-white/10 text-white font-semibold text-sm py-3 rounded-2xl">Subir Foto</button>
+            <button onclick="document.getElementById('cameraInput').click()" class="pressable bg-[#0A84FF] text-white font-bold text-xs py-3.5 rounded-2xl shadow-md shadow-blue-500/25">Abrir Cámara</button>
+            <button onclick="document.getElementById('galleryInput').click()" class="pressable bg-white/[0.07] border border-white/10 text-white font-bold text-xs py-3.5 rounded-2xl">Elegir Foto</button>
           </div>
         </div>
-        <div id="scanResultBox" class="hidden glass rounded-3xl p-5 space-y-3"></div>
-        <div class="space-y-2">
-          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold px-1">Análisis Recientes</h3>
-          <div id="scanHistoryList" class="space-y-2"></div>
+
+        <div id="scanResultBox" class="hidden card p-5 space-y-3"></div>
+
+        <div class="space-y-2.5">
+          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-bold px-1">Análisis Recientes</h3>
+          <div id="scanHistoryList" class="space-y-2.5"></div>
         </div>
       </section>
 
       <!-- TAB 3: RECETARIO -->
       <section id="tab-recetas" class="tab-view space-y-4">
-        <div class="grid grid-cols-2 gap-2.5">
-          <button onclick="window.app.openChefModal()" class="pressable glass rounded-2xl p-3 border border-sky-500/30 text-left">
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="window.app.openChefModal()" class="pressable card p-3.5 border-sky-500/25 text-left">
             <p class="text-xs font-bold text-sky-300">✨ Chef IA</p>
-            <p class="text-[10px] text-slate-400 mt-0.5">Crear receta con lo del refri</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Crear con lo del refri</p>
           </button>
-          <button onclick="window.app.buildShoppingFromMenu()" class="pressable glass rounded-2xl p-3 border border-emerald-500/30 text-left">
-            <div class="flex items-center justify-between"><p class="text-xs font-bold text-emerald-300">🛒 Armar Súper</p><span id="menuCountBadge" class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">4</span></div>
-            <p class="text-[10px] text-slate-400 mt-0.5">Usar recetas seleccionadas</p>
+          <button onclick="window.app.buildShoppingFromMenu()" class="pressable card p-3.5 border-emerald-500/25 text-left">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-bold text-emerald-300">🛒 Armar Súper</p>
+              <span id="menuCountBadge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">4</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Usar recetas elegidas</p>
           </button>
         </div>
         <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar" id="recipeFilters"></div>
@@ -206,157 +230,210 @@
 
       <!-- TAB 4: SEMÁFORO -->
       <section id="tab-semaforo" class="tab-view space-y-4">
-        <input id="semaforoSearch" type="text" oninput="window.app.renderSemaforo()" placeholder="Buscar alimento (ej. pan, jamón, papaya)..." class="w-full glass rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500" />
-        <div class="grid grid-cols-3 gap-2" id="semaforoTabs"></div>
+        <input id="semaforoSearch" type="text" oninput="window.app.renderSemaforo()" placeholder="Buscar alimento (pan, jamón, papaya...)" class="w-full card px-4 py-3.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        <div class="grid grid-cols-3 gap-2.5" id="semaforoTabs"></div>
         <div id="semaforoList" class="space-y-2.5"></div>
       </section>
 
       <!-- TAB 5: SÚPER ($), PESO Y ESTUDIOS -->
       <section id="tab-progreso" class="tab-view space-y-4">
-        <div class="glass p-1.5 rounded-2xl grid grid-cols-3 gap-1">
-          <button id="subBtn-super" onclick="window.app.switchSubTab('super')" class="pressable py-2 rounded-xl text-xs font-semibold bg-[#0070D1] text-white">Súper ($)</button>
+        <div class="bg-slate-950/70 p-1.5 rounded-2xl border border-white/10 grid grid-cols-3 gap-1">
+          <button id="subBtn-super" onclick="window.app.switchSubTab('super')" class="pressable py-2 rounded-xl text-xs font-semibold bg-[#0A84FF] text-white shadow-md shadow-blue-500/25">Súper ($)</button>
           <button id="subBtn-peso" onclick="window.app.switchSubTab('peso')" class="pressable py-2 rounded-xl text-xs font-semibold text-slate-400">Peso/Gráfica</button>
           <button id="subBtn-labs" onclick="window.app.switchSubTab('labs')" class="pressable py-2 rounded-xl text-xs font-semibold text-slate-400">Estudios</button>
         </div>
 
-        <div id="sub-super" class="space-y-4">
-          <div class="glass rounded-3xl p-4 space-y-3">
+        <div id="sub-super" class="space-y-3.5">
+          <div class="card p-4 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <div>
-                <p class="text-[11px] text-slate-400">Presupuesto Semanal (MXN)</p>
-                <div class="flex items-center gap-1 mt-0.5">
-                  <span class="text-lg font-bold text-sky-400">$</span>
-                  <input id="budgetInput" type="number" min="0" value="950" oninput="window.app.updateBudget(this.value)" class="w-24 bg-white/5 border border-white/10 rounded-xl px-2 py-1 text-base font-bold text-white" />
+                <p class="text-[11px] text-slate-400 font-medium">Presupuesto Semanal</p>
+                <div class="flex items-center gap-1 mt-1">
+                  <span class="text-lg font-extrabold text-sky-400">$</span>
+                  <input id="budgetInput" type="number" min="0" value="950" oninput="window.app.updateBudget(this.value)" class="w-24 bg-white/[0.06] border border-white/10 rounded-xl px-2.5 py-1 text-base font-bold text-white tabular-nums" />
                 </div>
               </div>
               <span id="viabilityBadge" class="px-2.5 py-1 rounded-full text-[10px] font-bold"></span>
             </div>
-            <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden"><div id="budgetBar" class="h-full bg-emerald-400 transition-all duration-500"></div></div>
-            <div class="grid grid-cols-2 gap-2 text-xs">
-              <div class="p-2.5 rounded-xl bg-white/5"><span class="text-slate-400 block text-[10px]">Total Estimado</span><strong id="totalEstDisplay" class="text-sm text-white">$0</strong></div>
-              <div class="p-2.5 rounded-xl bg-white/5"><span class="text-slate-400 block text-[10px]">En el Carrito</span><strong id="inCartDisplay" class="text-sm text-emerald-300">$0</strong></div>
+            <div class="w-full h-2 bg-white/10 rounded-full overflow-hidden"><div id="budgetBar" class="h-full bg-emerald-400 transition-all duration-500"></div></div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="card-soft p-3"><span class="text-slate-400 block text-[10px]">Total Estimado</span><strong id="totalEstDisplay" class="text-base text-white tabular-nums">$0</strong></div>
+              <div class="card-soft p-3"><span class="text-slate-400 block text-[10px]">En el Carrito</span><strong id="inCartDisplay" class="text-base text-emerald-300 tabular-nums">$0</strong></div>
             </div>
-            <p id="viabilityTip" class="text-[11px] text-slate-400"></p>
+            <p id="viabilityTip" class="text-[11px] text-slate-400 leading-snug"></p>
           </div>
-          <div class="glass rounded-2xl p-3 flex gap-2">
-            <input id="newShopName" type="text" placeholder="Agregar producto..." class="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-            <input id="newShopPrice" type="number" min="0" placeholder="$" class="w-16 bg-white/5 border border-white/10 rounded-xl px-2 py-2 text-xs text-white text-right" />
-            <button onclick="window.app.addCustomShopItem()" class="pressable bg-[#0070D1] text-white px-3 rounded-xl text-xs font-bold">+</button>
+
+          <div class="card p-3 flex gap-2">
+            <input id="newShopName" type="text" placeholder="Agregar producto..." class="flex-1 bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+            <input id="newShopPrice" type="number" min="0" placeholder="$" class="w-20 bg-white/[0.05] border border-white/10 rounded-xl px-2.5 py-2 text-xs text-white text-right" />
+            <button onclick="window.app.addCustomShopItem()" class="pressable bg-[#0A84FF] text-white px-3.5 rounded-xl text-sm font-bold">+</button>
           </div>
+
           <div class="flex items-center justify-between px-1">
-            <button onclick="window.app.saveShoppingLog()" class="text-xs text-emerald-400 font-semibold">Guardar gasto en Sheets</button>
+            <button onclick="window.app.saveShoppingLog()" class="text-xs text-emerald-400 font-bold">Guardar gasto en Sheets</button>
             <button onclick="window.app.resetShopping()" class="text-xs text-sky-400 font-semibold">Restaurar base</button>
           </div>
-          <div id="shoppingList" class="space-y-2"></div>
+          <div id="shoppingList" class="space-y-2.5"></div>
         </div>
 
         <div id="sub-peso" class="hidden space-y-4">
-          <div class="glass rounded-3xl p-5 space-y-3">
+          <div class="card p-5 space-y-3">
             <div class="flex justify-between items-end">
-              <div><p class="text-xs text-slate-400">Meta de Peso</p><p id="goalWeightDisplay" class="text-2xl font-bold">88.0 kg</p></div>
-              <div class="text-right"><p class="text-xs text-slate-400">Actual</p><p id="currentWeightDisplay" class="text-xl font-bold text-sky-400">98.0 kg</p></div>
+              <div><p class="text-xs text-slate-400">Meta de Peso</p><p id="goalWeightDisplay" class="text-2xl font-extrabold tabular-nums">88.0 kg</p></div>
+              <div class="text-right"><p class="text-xs text-slate-400">Actual</p><p id="currentWeightDisplay" class="text-xl font-extrabold text-sky-400 tabular-nums">98.0 kg</p></div>
             </div>
-            <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden"><div id="weightBar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-500"></div></div>
+            <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden"><div id="weightBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-500"></div></div>
           </div>
-          <div class="glass rounded-3xl p-4 space-y-3">
+
+          <div class="card p-4 space-y-3">
             <div class="bg-slate-950/60 p-1 rounded-xl flex gap-1">
-              <button id="chartTab-peso" onclick="window.app.setActiveChart('peso')" class="pressable flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-[#0070D1] text-white">Peso</button>
+              <button id="chartTab-peso" onclick="window.app.setActiveChart('peso')" class="pressable flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-[#0A84FF] text-white">Peso</button>
               <button id="chartTab-cintura" onclick="window.app.setActiveChart('cintura')" class="pressable flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-slate-400">Cintura</button>
               <button id="chartTab-inflamacion" onclick="window.app.setActiveChart('inflamacion')" class="pressable flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-slate-400">Inflamación</button>
             </div>
             <div id="mainChart"></div>
           </div>
-          <div class="glass rounded-3xl p-5 space-y-3">
-            <h3 class="font-semibold text-sm">Registrar Avance</h3>
-            <div class="grid grid-cols-2 gap-3">
-              <input id="inputPeso" type="number" step="0.1" placeholder="Peso (kg)" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
-              <input id="inputCintura" type="number" step="0.5" placeholder="Cintura (cm)" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+
+          <div class="card p-5 space-y-3">
+            <h3 class="font-bold text-sm">Registrar Avance</h3>
+            <div class="grid grid-cols-2 gap-2.5">
+              <input id="inputPeso" type="number" step="0.1" placeholder="Peso (kg)" class="bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
+              <input id="inputCintura" type="number" step="0.5" placeholder="Cintura (cm)" class="bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
             </div>
-            <input id="inputNotas" type="text" placeholder="Notas" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
-            <button onclick="window.app.saveWeight()" class="pressable w-full bg-[#0070D1] text-white font-semibold text-sm py-3 rounded-2xl">Guardar en Google Sheets</button>
+            <input id="inputNotas" type="text" placeholder="Notas (ej. menos inflamado)" class="w-full bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
+            <button onclick="window.app.saveWeight()" class="pressable w-full bg-[#0A84FF] text-white font-bold text-xs py-3.5 rounded-2xl shadow-md shadow-blue-500/25">Guardar en Sheets</button>
           </div>
-          <div id="weightHistory" class="space-y-2"></div>
+          <div id="weightHistory" class="space-y-2.5"></div>
         </div>
 
         <div id="sub-labs" class="hidden space-y-4">
-          <div class="glass rounded-3xl p-5 space-y-3">
-            <h3 class="font-semibold text-sm">Nuevo Estudio de Laboratorio</h3>
-            <input id="labFecha" type="date" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+          <div class="card p-5 space-y-3">
+            <h3 class="font-bold text-sm">Nuevo Estudio Clínico</h3>
+            <input id="labFecha" type="date" class="w-full bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
             <div class="grid grid-cols-2 gap-2.5">
-              <input id="labGlucosa" type="number" step="0.1" placeholder="Glucosa (mg/dL)" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-              <input id="labTrig" type="number" step="0.1" placeholder="Triglicéridos" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-              <input id="labCol" type="number" step="0.1" placeholder="Colesterol" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-              <input id="labAlt" type="number" step="0.1" placeholder="ALT / TGP" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-              <input id="labAst" type="number" step="0.1" placeholder="AST / TGO" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-              <input id="labHba1c" type="number" step="0.1" placeholder="HbA1c (%)" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+              <input id="labGlucosa" type="number" step="0.1" placeholder="Glucosa" class="bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
+              <input id="labTrig" type="number" step="0.1" placeholder="Triglicéridos" class="bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
+              <input id="labCol" type="number" step="0.1" placeholder="Colesterol" class="bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
+              <input id="labAlt" type="number" step="0.1" placeholder="ALT / TGP" class="bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
+              <input id="labAst" type="number" step="0.1" placeholder="AST / TGO" class="bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
+              <input id="labHba1c" type="number" step="0.1" placeholder="HbA1c (%)" class="bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
             </div>
-            <input id="labNotas" type="text" placeholder="Notas" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-            <button onclick="window.app.saveLab()" class="pressable w-full bg-[#0070D1] text-white font-semibold text-sm py-3 rounded-2xl">Guardar Estudios</button>
+            <input id="labNotas" type="text" placeholder="Notas" class="w-full bg-white/[0.05] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
+            <button onclick="window.app.saveLab()" class="pressable w-full bg-[#0A84FF] text-white font-bold text-xs py-3.5 rounded-2xl shadow-md shadow-blue-500/25">Guardar Estudios</button>
           </div>
           <div id="labsHistory" class="space-y-3"></div>
         </div>
       </section>
     </main>
 
-    <!-- Bottom Nav -->
-    <nav class="bottom-nav fixed bottom-0 inset-x-0 glass border-t border-white/10 px-2 pt-2 flex justify-around items-center z-40">
-      <button onclick="window.app.switchTab('hoy','Resumen de Hoy')" data-tab="hoy" class="nav-btn pressable flex flex-col items-center gap-1 px-3 py-1 text-sky-400">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-        <span class="text-[10px] font-medium">Hoy</span>
-      </button>
-      <button onclick="window.app.switchTab('recetas','Recetario Clínico')" data-tab="recetas" class="nav-btn pressable flex flex-col items-center gap-1 px-3 py-1 text-slate-400">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-        <span class="text-[10px] font-medium">Recetas</span>
-      </button>
-      <button onclick="window.app.switchTab('scanner','Escáner IA')" data-tab="scanner" class="nav-btn pressable -mt-5 w-14 h-14 rounded-full bg-[#0070D1] shadow-lg shadow-blue-900/50 flex items-center justify-center text-white">
-        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
-      </button>
-      <button onclick="window.app.switchTab('semaforo','Semáforo')" data-tab="semaforo" class="nav-btn pressable flex flex-col items-center gap-1 px-3 py-1 text-slate-400">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-        <span class="text-[10px] font-medium">Semáforo</span>
-      </button>
-      <button onclick="window.app.switchTab('progreso','Súper y Meta')" data-tab="progreso" class="nav-btn pressable flex flex-col items-center gap-1 px-3 py-1 text-slate-400">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-        <span class="text-[10px] font-medium">Progreso</span>
-      </button>
-    </nav>
+    <!-- Bottom Floating Glass Dock (Adaptado a Home Indicator iPhone & Gesture Bar Android) -->
+    <div class="bottom-dock-wrap">
+      <nav class="bottom-dock">
+        <button onclick="window.app.switchTab('hoy','Resumen de Hoy')" data-tab="hoy" class="nav-item active">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          <span class="text-[10px] font-semibold">Hoy</span>
+        </button>
+        <button onclick="window.app.switchTab('recetas','Recetario')" data-tab="recetas" class="nav-item">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span class="text-[10px] font-semibold">Recetas</span>
+        </button>
+        <button onclick="window.app.switchTab('scanner','Escáner IA')" data-tab="scanner" class="scan-fab" aria-label="Escáner IA">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+        </button>
+        <button onclick="window.app.switchTab('semaforo','Semáforo')" data-tab="semaforo" class="nav-item">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+          <span class="text-[10px] font-semibold">Semáforo</span>
+        </button>
+        <button onclick="window.app.switchTab('progreso','Súper y Meta')" data-tab="progreso" class="nav-item">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+          <span class="text-[10px] font-semibold">Progreso</span>
+        </button>
+      </nav>
+    </div>
   </div>
 
-  <!-- Modal Chef IA -->
-  <div id="chefModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-5">
-    <div class="glass rounded-3xl p-6 w-full max-w-md space-y-4 max-h-[85dvh] overflow-y-auto">
-      <div class="flex justify-between items-center"><h2 class="text-lg font-bold">✨ Chef Clínico IA</h2><button onclick="window.app.closeChefModal()" class="text-slate-400 text-xl">✕</button></div>
-      <select id="chefMealType" class="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white"><option>Desayuno</option><option selected>Comida</option><option>Cena</option></select>
-      <textarea id="chefIngredients" rows="2" placeholder="Ej: pechuga de pollo, calabaza, limón..." class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white"></textarea>
-      <button id="chefGenBtn" onclick="window.app.generateAiRecipe()" class="pressable w-full bg-[#0070D1] py-3 rounded-xl text-xs font-semibold text-white">Generar con IA</button>
+  <!-- BOTTOM SHEET: AGREGAR COMIDA -->
+  <div id="mealSheet" class="hidden sheet-backdrop" onclick="if(event.target===this) window.app.closeMealSheet()">
+    <div class="sheet-panel space-y-4">
+      <div class="sheet-handle"></div>
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-extrabold text-white">Registrar Comida</h2>
+        <button onclick="window.app.closeMealSheet()" class="w-8 h-8 rounded-full bg-white/10 text-slate-300 text-sm">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="text-[11px] text-slate-400 font-medium block mb-1">¿Qué comiste?</label>
+          <input id="mealNameInput" type="text" placeholder="Ej. 2 huevos con nopales y 1 tortilla" class="w-full bg-white/[0.06] border border-white/10 rounded-2xl px-4 py-3 text-white focus:outline-none focus:border-sky-400" />
+        </div>
+        <button id="aiEstBtn" onclick="window.app.estimateMealWithAI()" class="pressable w-full py-2.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-bold">
+          ✨ Calcular Calorías con IA
+        </button>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Momento</label>
+            <select id="mealMomentoInput" class="w-full bg-slate-900 border border-white/10 rounded-xl px-2.5 py-2.5 text-white">
+              <option>Desayuno</option><option selected>Comida</option><option>Cena</option><option>Colación</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Calorías</label>
+            <input id="mealKcalInput" type="number" min="0" placeholder="350" class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-1">Proteína (g)</label>
+            <input id="mealProtInput" type="number" min="0" placeholder="25" class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-3 py-2.5 text-white" />
+          </div>
+        </div>
+        <button onclick="window.app.addMealManual()" class="pressable w-full bg-[#0A84FF] text-white font-bold text-sm py-3.5 rounded-2xl shadow-lg shadow-blue-500/25 mt-1">
+          Guardar Comida
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET: CHEF IA -->
+  <div id="chefModal" class="hidden sheet-backdrop" onclick="if(event.target===this) window.app.closeChefModal()">
+    <div class="sheet-panel space-y-4">
+      <div class="sheet-handle"></div>
+      <div class="flex justify-between items-center">
+        <h2 class="text-lg font-extrabold text-white">✨ Chef Clínico IA</h2>
+        <button onclick="window.app.closeChefModal()" class="w-8 h-8 rounded-full bg-white/10 text-slate-300 text-sm">✕</button>
+      </div>
+      <p class="text-xs text-slate-400">Escribe qué tienes en el refri y te armo una receta sin sal, sin azúcar y amigable con tu hígado.</p>
+      <select id="chefMealType" class="w-full bg-slate-900 border border-white/10 rounded-2xl px-3.5 py-3 text-white">
+        <option>Desayuno</option><option selected>Comida</option><option>Cena</option>
+      </select>
+      <textarea id="chefIngredients" rows="2" placeholder="Ej: pechuga de pollo, calabaza, limón..." class="w-full bg-white/[0.06] border border-white/10 rounded-2xl px-3.5 py-3 text-white"></textarea>
+      <button id="chefGenBtn" onclick="window.app.generateAiRecipe()" class="pressable w-full bg-[#0A84FF] py-3.5 rounded-2xl text-sm font-bold text-white shadow-lg shadow-blue-500/25">Generar con IA</button>
       <div id="chefResult" class="hidden"></div>
     </div>
   </div>
 
-  <!-- Modal Configuración Perfil, PIN y GAS -->
-  <div id="settingsModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-5">
-    <div class="glass rounded-3xl p-6 w-full max-w-md space-y-3 max-h-[85dvh] overflow-y-auto">
-      <h2 class="text-lg font-bold">Mi Perfil y Privacidad</h2>
-      <div class="grid grid-cols-2 gap-2.5">
-        <div><label class="text-[10px] text-slate-400">Nombre</label><input id="profName" type="text" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" /></div>
-        <div><label class="text-[10px] text-slate-400">PIN (4 dígitos)</label><input id="profPin" type="text" maxlength="4" inputmode="numeric" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" /></div>
-        <div><label class="text-[10px] text-slate-400">Meta Calorías</label><input id="profKcal" type="number" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" /></div>
-        <div><label class="text-[10px] text-slate-400">Meta Agua (ml)</label><input id="profWater" type="number" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" /></div>
+  <!-- BOTTOM SHEET: PERFIL, PIN Y CONEXIÓN -->
+  <div id="settingsModal" class="hidden sheet-backdrop" onclick="if(event.target===this) window.app.closeSettings()">
+    <div class="sheet-panel space-y-4">
+      <div class="sheet-handle"></div>
+      <div class="flex justify-between items-center">
+        <h2 class="text-lg font-extrabold text-white">Perfil y Privacidad</h2>
+        <button onclick="window.app.closeSettings()" class="w-8 h-8 rounded-full bg-white/10 text-slate-300 text-sm">✕</button>
       </div>
-      <div><label class="text-[10px] text-slate-400">Meta Peso (kg)</label><input id="profGoalWeight" type="number" step="0.5" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" /></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="text-[11px] text-slate-400 block mb-1">Nombre</label><input id="profName" type="text" class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-3 py-2.5 text-white" /></div>
+        <div><label class="text-[11px] text-slate-400 block mb-1">PIN (4 dígitos)</label><input id="profPin" type="text" maxlength="4" inputmode="numeric" class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-3 py-2.5 text-white" /></div>
+        <div><label class="text-[11px] text-slate-400 block mb-1">Meta Calorías</label><input id="profKcal" type="number" class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-3 py-2.5 text-white" /></div>
+        <div><label class="text-[11px] text-slate-400 block mb-1">Meta Agua (ml)</label><input id="profWater" type="number" class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-3 py-2.5 text-white" /></div>
+      </div>
+      <div><label class="text-[11px] text-slate-400 block mb-1">Meta Peso (kg)</label><input id="profGoalWeight" type="number" step="0.5" class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-3 py-2.5 text-white" /></div>
       <div class="pt-2 border-t border-white/10">
-        <label class="text-[10px] text-slate-400">URL Google Apps Script (/exec)</label>
-        <input id="gasUrlInput" type="url" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-[11px] text-slate-300" />
+        <label class="text-[11px] text-slate-400 block mb-1">URL Google Apps Script (/exec)</label>
+        <input id="gasUrlInput" type="url" class="w-full bg-white/[0.06] border border-white/10 rounded-xl px-3 py-2.5 text-slate-300" />
       </div>
-      <div class="flex gap-2 pt-2">
-        <button onclick="window.app.closeSettings()" class="pressable flex-1 bg-white/10 py-2.5 rounded-xl text-xs font-semibold">Cancelar</button>
-        <button onclick="window.app.saveSettings()" class="pressable flex-1 bg-[#0070D1] py-2.5 rounded-xl text-xs font-semibold">Guardar</button>
-      </div>
+      <button onclick="window.app.saveSettings()" class="pressable w-full bg-[#0A84FF] py-3.5 rounded-2xl text-sm font-bold text-white shadow-lg shadow-blue-500/25">Guardar Cambios</button>
     </div>
   </div>
 
-  <!-- Toast -->
-  <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 glass px-4 py-2 rounded-full text-xs font-medium opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+  <!-- Toast seguro debajo del Notch -->
+  <div id="toast" class="toast-pill"></div>
 
   <script type="module" src="./js/app.js"></script>
 </body>
