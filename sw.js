@@ -1,10 +1,11 @@
-const CACHE_NAME = 'nutriplan-v1';
+const CACHE_NAME = 'nutriplan-v4';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './css/styles.css',
   './js/data.js',
+  './js/charts.js',
   './js/app.js'
 ];
 
@@ -24,7 +25,5 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(
-    fetch(e.request).catch(() => caches.match(e.request))
-  );
+  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
 });
