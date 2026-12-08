@@ -1,4 +1,4 @@
-import { DEFAULT_GAS_URL, DEFAULT_USERS, HABITS, CATEGORY_THEME, BASE_SHOPPING_CATALOG, RECIPES, SEMAFORO, LAB_REFS } from './data.js';
+import { DEFAULT_GAS_URL, DEFAULT_USERS, HABITS, RESCUE_GUIDES, CATEGORY_THEME, BASE_SHOPPING_CATALOG, RECIPES, SEMAFORO, LAB_REFS } from './data.js';
 import { renderLineChart } from './charts.js';
 
 function loadDefaultShopping() {
@@ -7,7 +7,7 @@ function loadDefaultShopping() {
 
 const state = {
   gasUrl: localStorage.getItem('nutri_gas_url') || DEFAULT_GAS_URL,
-  users: JSON.parse(localStorage.getItem('nutri_users') || 'null') || DEFAULT_USERS,
+  users: JSON.parse(localStorage.getItem('nutri_users_v6') || 'null') || DEFAULT_USERS,
   currentUserId: null,
   selectedLoginUserId: null,
   pinBuffer: '',
@@ -19,18 +19,40 @@ const state = {
   customRecipes: JSON.parse(localStorage.getItem('nutri_custom_recipes') || '[]'),
   labs: [],
   superBudget: Number(localStorage.getItem('nutri_super_budget')) || 950,
-  shoppingItems: JSON.parse(localStorage.getItem('nutri_shopping_v5') || 'null') || loadDefaultShopping(),
+  shoppingItems: JSON.parse(localStorage.getItem('nutri_shopping_v6') || 'null') || loadDefaultShopping(),
   selectedMenuIds: JSON.parse(localStorage.getItem('nutri_menu_ids') || '["r1","r6","r12","r16"]'),
   recipeCat: 'Todo',
   semaforoCat: 'ROJO',
   scanMode: 'label',
   activeChart: 'peso',
+  rescueTab: 'hambre',
   pendingAiRecipe: null,
   renderedRecipes: []
 };
 
 function uKey(suffix) { return `nutri_${state.currentUserId}_${suffix}`; }
 function getCurrentUser() { return state.users.find(u => u.id === state.currentUserId) || state.users[0]; }
+
+// --- TEMA OSCURO/CLARO Y TAMAÑO DE LETRA ---
+function applyAppearance(theme, fontSize) {
+  const t = theme || 'dark';
+  const f = fontSize || 'normal';
+  document.documentElement.setAttribute('data-theme', t);
+  document.documentElement.setAttribute('data-font', f);
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', t === 'light' ? '#F3F6FA' : '#0B1120');
+
+  const btn = document.getElementById('quickThemeBtn');
+  if (btn) btn.textContent = t === 'dark' ? '☀️ Claro' : '🌙 Oscuro';
+  if (state.currentUserId) renderCharts();
+}
+
+function toggleQuickTheme() {
+  const u = getCurrentUser();
+  u.theme = (u.theme || 'dark') === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('nutri_users_v6', JSON.stringify(state.users));
+  applyAppearance(u.theme, u.fontSize);
+}
 
 let toastTimer = null;
 function toast(msg) {
@@ -44,13 +66,13 @@ function toast(msg) {
 // --- PANTALLA DE PERFILES + PIN ---
 function renderUserSelect() {
   document.getElementById('userCards').innerHTML = state.users.map((u, idx) => `
-    <button onclick="window.app.selectLoginUser('${u.id}')" class="pressable card p-5 flex flex-col items-center gap-3.5 text-center">
-      <div class="w-16 h-16 rounded-full bg-gradient-to-br ${idx === 0 ? 'from-sky-400 to-blue-600 shadow-blue-500/30' : 'from-emerald-400 to-teal-600 shadow-emerald-500/30'} shadow-lg flex items-center justify-center text-2xl font-bold text-white ring-4 ring-white/10">
+    <button onclick="window.app.selectLoginUser('${u.id}')" class="pressable card p-6 flex flex-col items-center gap-3 text-center">
+      <div class="w-16 h-16 rounded-full bg-gradient-to-br ${idx === 0 ? 'from-sky-500 to-blue-600' : 'from-emerald-500 to-teal-600'} shadow-lg flex items-center justify-center text-2xl font-bold text-white">
         ${u.name.charAt(0).toUpperCase()}
       </div>
       <div>
-        <div class="text-sm font-bold text-white">${u.name}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5 tabular-nums">${u.kcalGoal} kcal/día</div>
+        <div class="text-base font-bold text-main">${u.name}</div>
+        <div class="text-xs text-muted mt-0.5 tabular-nums">Meta: ${u.kcalGoal} calorías</div>
       </div>
     </button>
   `).join('');
@@ -79,14 +101,11 @@ function pressPin(digit) {
   if (state.pinBuffer.length === 4) setTimeout(verifyPin, 120);
 }
 
-function backspacePin() {
-  state.pinBuffer = state.pinBuffer.slice(0, -1);
-  updatePinDots();
-}
+function backspacePin() { state.pinBuffer = state.pinBuffer.slice(0, -1); updatePinDots(); }
 
 function updatePinDots() {
   document.querySelectorAll('#pinDots span').forEach((d, i) => {
-    d.className = `w-3.5 h-3.5 rounded-full transition-all duration-150 ${i < state.pinBuffer.length ? 'bg-sky-400 scale-110 shadow-[0_0_12px_#38BDF8]' : 'bg-white/15'}`;
+    d.className = `w-4 h-4 rounded-full transition-all duration-150 ${i < state.pinBuffer.length ? 'bg-sky-500 scale-110' : 'bg-slate-400/30'}`;
   });
 }
 
@@ -107,11 +126,14 @@ function verifyPin() {
 function loginSuccess(userId) {
   state.currentUserId = userId;
   loadUserLocalData();
+  const u = getCurrentUser();
+  applyAppearance(u.theme || 'dark', u.fontSize || 'normal');
+
   document.getElementById('lockScreen').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
 
-  const u = getCurrentUser();
   document.getElementById('activeUserBadge').textContent = u.name;
+  document.getElementById('sidebarUserName').textContent = u.name;
   document.getElementById('goalWeightDisplay').textContent = `${u.goalWeight.toFixed(1)} kg`;
 
   renderHoy();
@@ -155,8 +177,8 @@ function switchTab(tab, title) {
   document.getElementById('headerTitle').textContent = title;
   document.getElementById('mainScroll').scrollTo({ top: 0, behavior: 'smooth' });
 
-  document.querySelectorAll('.nav-item').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === tab);
+  document.querySelectorAll('.nav-item, .side-btn').forEach(btn => {
+    if (btn.dataset.tab) btn.classList.toggle('active', btn.dataset.tab === tab);
   });
   if (tab === 'progreso') renderCharts();
 }
@@ -165,19 +187,133 @@ function switchSubTab(sub) {
   ['super', 'peso', 'labs'].forEach(id => {
     document.getElementById('sub-' + id).classList.toggle('hidden', id !== sub);
     const btn = document.getElementById('subBtn-' + id);
-    btn.className = `pressable py-2 rounded-xl text-xs font-semibold ${id === sub ? 'bg-[#0A84FF] text-white shadow-md shadow-blue-500/25' : 'text-slate-400'}`;
+    btn.className = `pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold ${id === sub ? 'bg-[#0A84FF] text-white shadow-sm' : 'text-muted'}`;
   });
   if (sub === 'peso') renderCharts();
 }
 
-// --- CONTADOR DE CALORÍAS (HERO RING) + BOTTOM SHEET DE COMIDAS ---
+// --- BOTÓN DE RESCATE (#4: TENGO HAMBRE / INFLAMACIÓN / ESTREÑIMIENTO) ---
+function openRescueModal(initialTab) {
+  state.rescueTab = initialTab || 'hambre';
+  renderRescueContent();
+  document.getElementById('rescueModal').classList.remove('hidden');
+}
+function closeRescueModal() { document.getElementById('rescueModal').classList.add('hidden'); }
+
+function setRescueTab(tab) {
+  state.rescueTab = tab;
+  renderRescueContent();
+}
+
+function renderRescueContent() {
+  const tabs = [
+    { id: 'hambre', label: 'Tengo hambre' },
+    { id: 'inflamacion', label: 'Inflamación' },
+    { id: 'estrenimiento', label: 'Estreñimiento' }
+  ];
+  document.getElementById('rescueTabs').innerHTML = tabs.map(t => `
+    <button onclick="window.app.setRescueTab('${t.id}')" class="pressable flex-1 py-2 px-2 rounded-xl text-xs font-bold ${state.rescueTab === t.id ? 'bg-[#0A84FF] text-white' : 'card-soft text-muted'}">${t.label}</button>
+  `).join('');
+
+  const g = RESCUE_GUIDES[state.rescueTab];
+  document.getElementById('rescueBody').innerHTML = `
+    <div class="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/25 text-xs leading-relaxed text-main">
+      <strong>Consejo rápido:</strong> ${g.tip}
+    </div>
+    <div class="space-y-2.5">
+      ${g.items.map(i => `
+        <div class="card-soft p-3.5">
+          <div class="text-sm font-bold text-main">${i.name}</div>
+          <div class="text-xs text-muted mt-0.5">${i.desc}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// --- HOJA DE RESUMEN PARA EL DOCTOR (#5: IMPRIMIR / PDF) ---
+function printDoctorReport() {
+  const u = getCurrentUser();
+  const today = new Date().toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' });
+  const latestWeight = state.progreso.length ? state.progreso[0].peso : u.startWeight;
+  const diffWeight = (latestWeight - u.startWeight).toFixed(1);
+
+  const hist = state.diarioHist.slice(-14);
+  const avgWater = hist.length ? (hist.reduce((a, d) => a + (d.agua || 0), 0) / hist.length / 1000).toFixed(2) : 'Sin datos';
+  const infDays = hist.filter(d => d.inflamacion > 0);
+  const avgInf = infDays.length ? (infDays.reduce((a, d) => a + d.inflamacion, 0) / infDays.length).toFixed(1) + ' / 5' : 'Sin datos';
+  const transitOkPct = hist.length ? Math.round((hist.filter(d => d.transitoOk).length / hist.length) * 100) + '%' : 'Sin datos';
+
+  const weightRows = state.progreso.slice(0, 12).map(p => `
+    <tr><td>${p.fecha}</td><td><strong>${p.peso} kg</strong></td><td>${p.cintura ? p.cintura + ' cm' : '—'}</td><td>${p.notas || '—'}</td></tr>
+  `).join('') || '<tr><td colspan="4">Sin registros de peso aún.</td></tr>';
+
+  const labRows = state.labs.slice(0, 5).map(l => `
+    <tr>
+      <td>${l.fecha}</td>
+      <td>${l.glucosa ?? '—'}</td>
+      <td>${l.trigliceridos ?? '—'}</td>
+      <td>${l.colesterol ?? '—'}</td>
+      <td>${l.alt ?? '—'}</td>
+      <td>${l.ast ?? '—'}</td>
+      <td>${l.hba1c ?? '—'}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="7">Sin estudios de laboratorio registrados aún.</td></tr>';
+
+  document.getElementById('doctorPrintView').innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #0F172A; padding-bottom:10px; margin-bottom:16px;">
+      <div>
+        <div style="font-size:11px; text-transform:uppercase; letter-spacing:1.5px; color:#0066CC; font-weight:700;">NutriPlan Pro · Resumen Clínico</div>
+        <h1 style="margin:4px 0 0 0; font-size:22px;">Reporte de Seguimiento para Consulta Médica</h1>
+      </div>
+      <div style="text-align:right; font-size:12px; color:#475569;">
+        <div><strong>Paciente:</strong> ${u.name}</div>
+        <div><strong>Fecha:</strong> ${today}</div>
+      </div>
+    </div>
+
+    <div class="print-card" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px;">
+      <div><div style="font-size:10px; color:#64748B;">PESO ACTUAL</div><div style="font-size:18px; font-weight:700;">${latestWeight} kg</div></div>
+      <div><div style="font-size:10px; color:#64748B;">CAMBIO VS INICIO</div><div style="font-size:18px; font-weight:700;">${diffWeight > 0 ? '+' : ''}${diffWeight} kg</div></div>
+      <div><div style="font-size:10px; color:#64748B;">META DE PESO</div><div style="font-size:18px; font-weight:700;">${u.goalWeight} kg</div></div>
+      <div><div style="font-size:10px; color:#64748B;">META CALORÍAS</div><div style="font-size:18px; font-weight:700;">${u.kcalGoal} kcal</div></div>
+    </div>
+
+    <div class="print-card">
+      <h2 style="margin:0 0 8px 0; font-size:14px;">Promedio Digestivo y Hábitos (Últimos ${hist.length || 0} días registrados)</h2>
+      <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; font-size:13px;">
+        <div><strong>Agua diaria promedio:</strong> ${avgWater} L</div>
+        <div><strong>Inflamación promedio:</strong> ${avgInf}</div>
+        <div><strong>Días con tránsito regular:</strong> ${transitOkPct}</div>
+      </div>
+    </div>
+
+    <div class="print-card">
+      <h2 style="margin:0 0 6px 0; font-size:14px;">Historial de Peso y Cintura</h2>
+      <table class="print-table">
+        <thead><tr><th>Fecha</th><th>Peso</th><th>Cintura</th><th>Notas</th></tr></thead>
+        <tbody>${weightRows}</tbody>
+      </table>
+    </div>
+
+    <div class="print-card">
+      <h2 style="margin:0 0 6px 0; font-size:14px;">Estudios de Laboratorio</h2>
+      <table class="print-table">
+        <thead><tr><th>Fecha</th><th>Glucosa</th><th>Triglicéridos</th><th>Colesterol</th><th>ALT (Hígado)</th><th>AST (Hígado)</th><th>HbA1c %</th></tr></thead>
+        <tbody>${labRows}</tbody>
+      </table>
+    </div>
+  `;
+
+  window.print();
+}
+
+// --- CONTADOR DE CALORÍAS + COMIDAS ---
 function openMealSheet() {
   document.getElementById('mealSheet').classList.remove('hidden');
-  setTimeout(() => document.getElementById('mealNameInput').focus(), 200);
+  setTimeout(() => document.getElementById('mealNameInput').focus(), 180);
 }
-function closeMealSheet() {
-  document.getElementById('mealSheet').classList.add('hidden');
-}
+function closeMealSheet() { document.getElementById('mealSheet').classList.add('hidden'); }
 
 function renderMeals() {
   const u = getCurrentUser();
@@ -186,24 +322,24 @@ function renderMeals() {
   const goal = u.kcalGoal || 2000;
   const remaining = goal - totalKcal;
   const pct = Math.min(1, totalKcal / goal);
-  const circ = 289.02; // 2 * PI * 46
+  const circ = 289.02;
 
   const ring = document.getElementById('kcalRing');
   ring.style.strokeDashoffset = circ - (circ * pct);
 
   const statusEl = document.getElementById('kcalStatusPill');
   if (remaining >= 200) {
-    ring.setAttribute('stroke', '#34D399');
-    statusEl.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300';
-    statusEl.textContent = `Quedan ${remaining} kcal`;
+    ring.setAttribute('stroke', '#10B981');
+    statusEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500';
+    statusEl.textContent = `Te quedan ${remaining} calorías`;
   } else if (remaining >= 0) {
-    ring.setAttribute('stroke', '#FBBF24');
-    statusEl.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300';
-    statusEl.textContent = `Casi al límite (${remaining})`;
+    ring.setAttribute('stroke', '#F59E0B');
+    statusEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-500';
+    statusEl.textContent = `Casi en el límite (${remaining})`;
   } else {
-    ring.setAttribute('stroke', '#FB7185');
-    statusEl.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300';
-    statusEl.textContent = `+${Math.abs(remaining)} kcal excedidas`;
+    ring.setAttribute('stroke', '#EF4444');
+    statusEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-500';
+    statusEl.textContent = `Te pasaste por ${Math.abs(remaining)}`;
   }
 
   document.getElementById('kcalConsumed').textContent = totalKcal;
@@ -213,19 +349,19 @@ function renderMeals() {
 
   const list = document.getElementById('mealsTodayList');
   if (!state.mealsToday.length) {
-    list.innerHTML = `<div class="text-center py-5 text-xs text-slate-500">Toca <strong class="text-sky-400">+ Agregar</strong> para registrar tu primera comida.</div>`;
+    list.innerHTML = `<div class="text-center py-6 text-xs text-muted">Aún no registras comidas hoy. Toca <strong>+ Registrar comida</strong> para empezar.</div>`;
     return;
   }
 
   list.innerHTML = state.mealsToday.map((m, idx) => `
-    <div class="card-soft p-3 flex items-center justify-between gap-3">
+    <div class="card-soft p-3.5 flex items-center justify-between gap-3">
       <div class="min-w-0">
-        <div class="text-xs font-semibold text-slate-100 truncate">${m.alimento}</div>
-        <div class="text-[11px] text-slate-400 mt-0.5">${m.momento} · ${m.hora || ''} · <span class="text-emerald-300">${m.prot}g prot</span></div>
+        <div class="text-sm font-semibold text-main truncate">${m.alimento}</div>
+        <div class="text-xs text-muted mt-0.5">${m.momento} · ${m.hora || ''} · Proteína: ${m.prot} g</div>
       </div>
       <div class="flex items-center gap-2.5 shrink-0">
-        <span class="text-xs font-bold text-white tabular-nums">${m.kcal} <span class="text-[10px] font-normal text-slate-400">kcal</span></span>
-        <button onclick="window.app.removeMealLocal(${idx})" class="w-6 h-6 rounded-full bg-white/5 text-slate-400 hover:text-rose-400 flex items-center justify-center text-[11px]">✕</button>
+        <span class="text-sm font-bold text-main tabular-nums">${m.kcal} <span class="text-[11px] font-normal text-muted">cal</span></span>
+        <button onclick="window.app.removeMealLocal(${idx})" class="w-7 h-7 rounded-full card text-muted hover:text-rose-500 flex items-center justify-center text-xs">✕</button>
       </div>
     </div>
   `).join('');
@@ -238,7 +374,7 @@ async function estimateMealWithAI() {
   if (!state.gasUrl) return toast('Falta configurar el enlace /exec');
 
   const btn = document.getElementById('aiEstBtn');
-  btn.textContent = '...';
+  btn.textContent = 'Calculando...';
   btn.disabled = true;
   try {
     const res = await fetch(state.gasUrl, {
@@ -251,10 +387,10 @@ async function estimateMealWithAI() {
       input.value = data.est.alimento || text;
       document.getElementById('mealKcalInput').value = data.est.kcal || 0;
       document.getElementById('mealProtInput').value = data.est.prot || 0;
-      toast(`IA: ${data.est.kcal} kcal · ${data.est.prot}g prot`);
-    } else toast('No se pudo estimar');
+      toast(`Calculado: ${data.est.kcal} calorías · ${data.est.prot}g proteína`);
+    } else toast('No se pudo calcular');
   } catch { toast('Error de conexión'); }
-  finally { btn.textContent = '✨ Calcular IA'; btn.disabled = false; }
+  finally { btn.textContent = '✨ Calcular Calorías con IA'; btn.disabled = false; }
 }
 
 async function addMealManual() {
@@ -262,14 +398,14 @@ async function addMealManual() {
   const kcal = Number(document.getElementById('mealKcalInput').value) || 0;
   const prot = Number(document.getElementById('mealProtInput').value) || 0;
   const momento = document.getElementById('mealMomentoInput').value;
-  if (!alimento || !kcal) return toast('Escribe el alimento y calorías (o usa ✨ IA)');
+  if (!alimento || !kcal) return toast('Escribe el alimento y sus calorías');
 
   await pushMealLog({ momento, alimento, kcal, prot });
   document.getElementById('mealNameInput').value = '';
   document.getElementById('mealKcalInput').value = '';
   document.getElementById('mealProtInput').value = '';
   closeMealSheet();
-  toast(`+${kcal} kcal registradas ✓`);
+  toast(`+${kcal} calorías registradas ✓`);
 }
 
 async function quickLogRecipeByIdx(idx, ev) {
@@ -277,26 +413,19 @@ async function quickLogRecipeByIdx(idx, ev) {
   const r = state.renderedRecipes[idx];
   if (!r) return;
   await pushMealLog({ momento: r.cat, alimento: r.title, kcal: Number(r.kcal) || 0, prot: Number(r.prot) || 0 });
-  toast(`+${r.kcal} kcal agregadas a Hoy ✓`);
+  toast(`Agregado a Hoy (+${r.kcal} calorías) ✓`);
 }
 
 async function pushMealLog(m) {
   const now = new Date();
-  const entry = {
-    id: 'm_' + Date.now(),
-    fecha: now.toISOString().slice(0, 10),
-    hora: now.toTimeString().slice(0, 5),
-    ...m
-  };
+  const entry = { id: 'm_' + Date.now(), fecha: now.toISOString().slice(0, 10), hora: now.toTimeString().slice(0, 5), ...m };
   state.mealsToday.unshift(entry);
   localStorage.setItem(uKey('meals_today'), JSON.stringify(state.mealsToday));
   renderMeals();
-
   if (state.gasUrl) {
     try {
       await fetch(state.gasUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'addMealLog', userId: state.currentUserId, data: entry })
       });
     } catch {}
@@ -315,31 +444,31 @@ function renderHoy() {
   const goalWater = u.waterGoal || 3000;
   const pct = Math.min(100, (state.hoy.agua / goalWater) * 100);
   document.getElementById('waterLiters').textContent = (state.hoy.agua / 1000).toFixed(2) + ' L';
-  document.getElementById('waterGoalLabel').textContent = `Meta ${(goalWater / 1000).toFixed(1)} L`;
+  document.getElementById('waterGoalLabel').textContent = `Meta diaria: ${(goalWater / 1000).toFixed(1)} litros`;
   document.getElementById('waterBar').style.width = pct + '%';
 
   document.getElementById('habitsList').innerHTML = HABITS.map(h => {
     const done = state.hoy[h.key];
     return `
-      <button onclick="window.app.toggleHabit('${h.key}')" class="pressable w-full p-3.5 rounded-2xl flex items-center justify-between text-left border transition ${done ? 'bg-emerald-500/12 border-emerald-500/30' : 'bg-white/[0.035] border-white/[0.05]'}">
+      <button onclick="window.app.toggleHabit('${h.key}')" class="pressable w-full p-3.5 rounded-2xl flex items-center justify-between text-left border transition ${done ? 'bg-emerald-500/12 border-emerald-500/35' : 'card-soft'}">
         <div class="flex items-center gap-3">
-          <span class="w-9 h-9 rounded-xl bg-white/5 flex items-center justify-center text-base">${h.icon}</span>
+          <span class="text-xl">${h.icon}</span>
           <div>
-            <div class="text-xs font-semibold ${done ? 'text-emerald-300 line-through' : 'text-slate-100'}">${h.label}</div>
-            <div class="text-[11px] text-slate-400">${h.sub}</div>
+            <div class="text-sm font-semibold ${done ? 'text-emerald-500 line-through' : 'text-main'}">${h.label}</div>
+            <div class="text-xs text-muted">${h.sub}</div>
           </div>
         </div>
-        <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${done ? 'bg-emerald-400 text-slate-950' : 'border border-slate-600'}">${done ? '✓' : ''}</div>
+        <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${done ? 'bg-emerald-500 text-white' : 'border-2 border-slate-400/50'}">${done ? '✓' : ''}</div>
       </button>`;
   }).join('');
 
   document.getElementById('inflamacionButtons').innerHTML = [1, 2, 3, 4, 5].map(n => `
-    <button onclick="window.app.setInflamacion(${n})" class="pressable flex-1 py-2.5 rounded-xl text-xs font-bold border transition ${state.hoy.inflamacion === n ? 'bg-sky-500/20 border-sky-400 text-sky-300 shadow-sm shadow-sky-500/20' : 'bg-white/[0.04] border-transparent text-slate-400'}">${n}</button>
+    <button onclick="window.app.setInflamacion(${n})" class="pressable flex-1 py-2.5 rounded-xl text-sm font-bold border transition ${state.hoy.inflamacion === n ? 'bg-[#0A84FF] border-sky-400 text-white' : 'card-soft text-muted'}">${n}</button>
   `).join('');
 
   const transitoBtn = document.getElementById('transitoBtn');
-  transitoBtn.className = `pressable w-full py-2.5 rounded-xl text-xs font-semibold border transition ${state.hoy.transitoOk ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' : 'bg-white/[0.04] border-white/[0.06] text-slate-300'}`;
-  transitoBtn.textContent = state.hoy.transitoOk ? 'Tránsito intestinal hoy: Regular ✓' : 'Marcar tránsito regular hoy';
+  transitoBtn.className = `pressable w-full py-3 rounded-xl text-xs sm:text-sm font-bold border transition ${state.hoy.transitoOk ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-500' : 'card-soft text-main'}`;
+  transitoBtn.textContent = state.hoy.transitoOk ? 'Tránsito intestinal hoy: Regular ✓' : 'Marcar tránsito intestinal regular hoy';
 }
 
 function addWater(ml) { state.hoy.agua = Math.max(0, state.hoy.agua + ml); saveHoy(); }
@@ -360,11 +489,10 @@ async function saveHoy() {
   document.getElementById('syncBadge').textContent = 'Guardando...';
   try {
     await fetch(state.gasUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'saveDaily', userId: state.currentUserId, data: state.hoy })
     });
-    document.getElementById('syncBadge').textContent = 'En la nube ✓';
+    document.getElementById('syncBadge').textContent = 'Guardado ✓';
   } catch { document.getElementById('syncBadge').textContent = 'Local'; }
 }
 
@@ -372,48 +500,39 @@ async function generateWeeklyReport() {
   if (!state.gasUrl) return toast('Configura la URL de Apps Script');
   const btn = document.getElementById('weeklyReportBtn');
   const box = document.getElementById('weeklyReportBox');
-  btn.textContent = 'Analizando tu semana...';
-  btn.disabled = true;
+  btn.textContent = 'Analizando tu semana...'; btn.disabled = true;
   try {
     const res = await fetch(state.gasUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'weeklyReport',
-        userId: state.currentUserId,
-        userProfile: getCurrentUser(),
-        diarioHist: state.diarioHist,
-        progreso: state.progreso,
-        labs: state.labs
-      })
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'weeklyReport', userId: state.currentUserId, userProfile: getCurrentUser(), diarioHist: state.diarioHist, progreso: state.progreso, labs: state.labs })
     });
     const data = await res.json();
     if (data.status !== 'ok') throw new Error(data.message);
     const r = data.report;
     box.innerHTML = `
       <div class="flex justify-between items-center">
-        <span class="text-xs font-bold uppercase tracking-wider text-sky-400">Consulta Semanal IA</span>
-        <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">${r.calificacion}</span>
+        <span class="text-xs font-bold uppercase tracking-wider text-sky-500">Consulta Semanal IA</span>
+        <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 text-xs font-bold">${r.calificacion}</span>
       </div>
-      <p class="text-xs text-slate-200 leading-relaxed">${r.resumen}</p>
-      <div class="space-y-1"><p class="text-[11px] font-semibold text-amber-300">Patrones:</p><ul class="list-disc pl-4 text-[11px] text-slate-300 space-y-0.5">${(r.hallazgos || []).map(x => `<li>${x}</li>`).join('')}</ul></div>
-      <div class="space-y-1"><p class="text-[11px] font-semibold text-emerald-300">Foco próxima semana:</p><ul class="list-disc pl-4 text-[11px] text-slate-200 space-y-0.5">${(r.planProximaSemana || []).map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+      <p class="text-sm text-main leading-relaxed">${r.resumen}</p>
+      <div class="space-y-1"><p class="text-xs font-bold text-amber-500">Patrones detectados:</p><ul class="list-disc pl-5 text-xs text-muted space-y-1">${(r.hallazgos || []).map(x => `<li>${x}</li>`).join('')}</ul></div>
+      <div class="space-y-1"><p class="text-xs font-bold text-emerald-500">Plan próxima semana:</p><ul class="list-disc pl-5 text-xs text-main space-y-1">${(r.planProximaSemana || []).map(x => `<li>${x}</li>`).join('')}</ul></div>`;
     box.classList.remove('hidden');
   } catch { toast('Error generando reporte'); }
-  finally { btn.textContent = '🩺 Generar Consulta Semanal IA'; btn.disabled = false; }
+  finally { btn.textContent = '🩺 Generar Consulta Semanal con IA'; btn.disabled = false; }
 }
 
-// --- ESCÁNER IA MULTI-MODO ---
+// --- ESCÁNER IA ---
 function setScanMode(mode) {
   state.scanMode = mode;
   const hints = {
-    label: 'Enfoca la tabla nutrimental o lista de ingredientes del súper.',
-    meal: 'Foto a tu plato servido para estimar calorías, proteína e impacto hepático.',
-    menu: 'Foto a la carta del restaurante para saber qué pedir sin inflamarte.'
+    label: 'Toma foto a la tabla nutrimental o ingredientes de un producto del súper.',
+    meal: 'Toma foto a tu plato servido para calcular calorías y ver si te conviene.',
+    menu: 'Toma foto al menú de un restaurante para saber qué pedir sin inflamarte.'
   };
   document.getElementById('scanModeHint').textContent = hints[mode];
   ['label', 'meal', 'menu'].forEach(m => {
-    document.getElementById('scanMode-' + m).className = `pressable py-2 rounded-xl text-xs font-semibold ${m === mode ? 'bg-[#0A84FF] text-white shadow-sm' : 'text-slate-400'}`;
+    document.getElementById('scanMode-' + m).className = `pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold ${m === mode ? 'bg-[#0A84FF] text-white' : 'text-muted'}`;
   });
 }
 
@@ -451,8 +570,7 @@ async function analyzeWithGemini(base64) {
   box.classList.add('hidden');
   try {
     const res = await fetch(state.gasUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'scanImage', userId: state.currentUserId, imageBase64: base64, mimeType: 'image/jpeg', mode: state.scanMode })
     });
     const data = await res.json();
@@ -460,20 +578,20 @@ async function analyzeWithGemini(base64) {
     if (data.status !== 'ok') return toast('Error: ' + (data.message || 'No se pudo analizar'));
     const r = data.result;
     const colors = {
-      VERDE: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
-      AMARILLO: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
-      ROJO: 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+      VERDE: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/35',
+      AMARILLO: 'bg-amber-500/15 text-amber-500 border-amber-500/35',
+      ROJO: 'bg-rose-500/15 text-rose-500 border-rose-500/35'
     };
     box.innerHTML = `
       <div class="flex items-center justify-between gap-2">
-        <h3 class="font-bold text-base text-white">${r.producto}</h3>
-        <span class="px-3 py-1 rounded-full text-[11px] font-bold border ${colors[r.veredicto] || colors.AMARILLO}">${r.veredicto}</span>
+        <h3 class="font-bold text-base text-main">${r.producto}</h3>
+        <span class="px-3 py-1 rounded-full text-xs font-bold border ${colors[r.veredicto] || colors.AMARILLO}">${r.veredicto}</span>
       </div>
-      <p class="text-xs text-slate-200 leading-relaxed">${r.resumen}</p>
-      ${r.alertas && r.alertas.length ? `<div class="flex flex-wrap gap-1.5">${r.alertas.map(a => `<span class="text-[11px] px-2.5 py-1 rounded-lg bg-white/10 text-slate-200">${a}</span>`).join('')}</div>` : ''}
-      <div class="grid grid-cols-2 gap-2.5 pt-1 text-[11px]">
-        <div class="card-soft p-3"><span class="text-slate-400 block mb-0.5">Porción / Macros</span><strong class="text-white">${r.porcion}</strong></div>
-        <div class="card-soft p-3"><span class="text-slate-400 block mb-0.5">Alternativa</span><strong class="text-sky-300">${r.sustituto}</strong></div>
+      <p class="text-sm text-main leading-relaxed">${r.resumen}</p>
+      ${r.alertas && r.alertas.length ? `<div class="flex flex-wrap gap-1.5">${r.alertas.map(a => `<span class="text-xs px-2.5 py-1 rounded-lg card-soft text-main">${a}</span>`).join('')}</div>` : ''}
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+        <div class="card-soft p-3"><span class="text-muted block mb-0.5">Recomendación</span><strong class="text-main">${r.porcion}</strong></div>
+        <div class="card-soft p-3"><span class="text-muted block mb-0.5">Mejor alternativa</span><strong class="text-sky-500">${r.sustituto}</strong></div>
       </div>`;
     box.classList.remove('hidden');
     state.escaneos.unshift({ fecha: 'Ahora', modo: state.scanMode, ...r });
@@ -485,16 +603,16 @@ async function analyzeWithGemini(base64) {
 function renderScanHistory() {
   const el = document.getElementById('scanHistoryList');
   if (!state.escaneos.length) {
-    el.innerHTML = '<p class="text-xs text-slate-500 text-center py-5">Tus escaneos recientes aparecerán aquí.</p>';
+    el.innerHTML = '<p class="text-xs text-muted text-center py-6">Aquí aparecerán tus productos y platillos escaneados.</p>';
     return;
   }
   el.innerHTML = state.escaneos.map(s => {
-    const dot = s.veredicto === 'VERDE' ? 'bg-emerald-400' : s.veredicto === 'ROJO' ? 'bg-rose-500' : 'bg-amber-400';
-    return `<div class="card p-3.5 flex items-start gap-3">
-      <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${dot}"></span>
+    const dot = s.veredicto === 'VERDE' ? 'bg-emerald-500' : s.veredicto === 'ROJO' ? 'bg-rose-500' : 'bg-amber-500';
+    return `<div class="card p-4 flex items-start gap-3">
+      <span class="w-3 h-3 rounded-full mt-1 shrink-0 ${dot}"></span>
       <div class="flex-1 min-w-0">
-        <div class="flex justify-between gap-2"><span class="text-xs font-semibold text-white truncate">${s.producto}</span><span class="text-[10px] text-slate-400 shrink-0">${s.fecha}</span></div>
-        <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">${s.resumen}</p>
+        <div class="flex justify-between gap-2"><span class="text-sm font-bold text-main truncate">${s.producto}</span><span class="text-xs text-muted shrink-0">${s.fecha}</span></div>
+        <p class="text-xs text-muted mt-1 leading-snug">${s.resumen}</p>
       </div>
     </div>`;
   }).join('');
@@ -522,15 +640,15 @@ function buildShoppingFromMenu() {
   state.shoppingItems = [...generated, ...customItems];
   saveShoppingLocal();
   renderShopping();
-  switchTab('progreso', 'Súper y Meta');
+  switchTab('progreso', 'Súper y Progreso');
   switchSubTab('super');
-  toast(`Súper armado (${generated.length} básicos) ✓`);
+  toast(`Lista del súper armada (${generated.length} productos) ✓`);
 }
 
 function renderRecipes() {
   const cats = ['Todo', 'Desayuno', 'Comida', 'Cena', 'Salsas'];
   document.getElementById('recipeFilters').innerHTML = cats.map(c => `
-    <button onclick="window.app.setRecipeCat('${c}')" class="pressable px-4 py-2 rounded-full text-xs font-semibold shrink-0 border ${state.recipeCat === c ? 'bg-[#0A84FF] border-sky-400/40 text-white shadow-md shadow-blue-500/20' : 'bg-white/[0.04] border-white/[0.07] text-slate-300'}">${c}</button>
+    <button onclick="window.app.setRecipeCat('${c}')" class="pressable px-4 py-2 rounded-full text-xs sm:text-sm font-bold shrink-0 ${state.recipeCat === c ? 'bg-[#0A84FF] text-white' : 'card text-muted'}">${c}</button>
   `).join('');
   document.getElementById('menuCountBadge').textContent = state.selectedMenuIds.length;
 
@@ -541,35 +659,29 @@ function renderRecipes() {
   document.getElementById('recipesList').innerHTML = list.map((r, idx) => {
     const theme = CATEGORY_THEME[r.cat] || CATEGORY_THEME.Comida;
     const inMenu = r.id && state.selectedMenuIds.includes(r.id);
-    const visualBanner = r.img
-      ? `<div class="relative h-28 w-full overflow-hidden rounded-2xl mb-3"><img src="${r.img}" alt="${r.title}" class="w-full h-full object-cover" /></div>`
-      : `<div class="relative h-20 w-full rounded-2xl mb-3 bg-gradient-to-br ${theme.grad} border border-white/[0.06] flex items-center justify-between px-4">
-          <div class="space-y-1.5">
-            <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${theme.pill}">${r.tag || r.cat}</span>
-            <div class="text-[11px] text-slate-300 font-medium">${r.time}${r.kcal ? ` · ${r.kcal} kcal` : ''}</div>
-          </div>
-          <div class="text-4xl drop-shadow-md">${r.icon || theme.icon}</div>
-        </div>`;
-
     return `
-      <details class="card p-4">
-        <summary class="list-none cursor-pointer">
-          ${visualBanner}
-          <div class="flex items-start justify-between gap-2.5">
-            <div class="flex-1 min-w-0">
-              <span class="text-[10px] uppercase tracking-wider text-sky-400 font-bold">${r.cat}</span>
-              <h3 class="text-sm font-bold text-white leading-snug mt-0.5">${r.title}</h3>
+      <details class="card p-4 flex flex-col justify-between">
+        <summary class="list-none cursor-pointer space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-12 h-12 rounded-2xl ${theme.bg} flex items-center justify-center text-2xl shrink-0">${r.icon || theme.icon}</span>
+              <div class="min-w-0">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-sky-500">${r.cat} · ${r.time}</span>
+                <h3 class="text-sm sm:text-base font-bold text-main leading-snug">${r.title}</h3>
+              </div>
             </div>
-            <div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
-              ${r.kcal ? `<button onclick="window.app.quickLogRecipeByIdx(${idx}, event)" class="pressable px-2.5 py-1.5 rounded-xl text-[10px] font-bold bg-sky-500/15 border border-sky-400/35 text-sky-300">+ Comí</button>` : ''}
-              ${r.id ? `<button onclick="window.app.toggleMenuRecipe('${r.id}', event)" class="pressable px-2.5 py-1.5 rounded-xl text-[10px] font-bold border ${inMenu ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300' : 'bg-white/5 border-white/10 text-slate-300'}">${inMenu ? '✓ Súper' : '+ Súper'}</button>` : ''}
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span class="text-xs text-muted font-medium">${r.kcal ? `${r.kcal} cal · ${r.prot}g proteína` : r.tag}</span>
+            <div class="flex gap-2">
+              ${r.kcal ? `<button onclick="window.app.quickLogRecipeByIdx(${idx}, event)" class="pressable px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500/15 text-sky-500">+ Comí esto</button>` : ''}
+              ${r.id ? `<button onclick="window.app.toggleMenuRecipe('${r.id}', event)" class="pressable px-3 py-1.5 rounded-xl text-xs font-bold ${inMenu ? 'bg-emerald-500/15 text-emerald-500' : 'card-soft text-muted'}">${inMenu ? '✓ En súper' : '+ Súper'}</button>` : ''}
             </div>
           </div>
         </summary>
-        <div class="mt-3.5 pt-3.5 border-t border-white/10 space-y-3 text-xs">
-          ${r.kcal ? `<div class="grid grid-cols-3 gap-2 text-center text-[11px]"><div class="card-soft p-2"><span class="text-slate-400 block">Calorías</span><strong class="text-white tabular-nums">${r.kcal}</strong></div><div class="card-soft p-2"><span class="text-slate-400 block">Proteína</span><strong class="text-emerald-300 tabular-nums">${r.prot} g</strong></div><div class="card-soft p-2"><span class="text-slate-400 block">Fibra</span><strong class="text-amber-300 tabular-nums">${r.fibra} g</strong></div></div>` : ''}
-          <div><p class="font-semibold text-slate-200 mb-1">Ingredientes</p><ul class="list-disc pl-4 text-slate-400 space-y-0.5">${(r.ing || []).map(x => `<li>${x}</li>`).join('')}</ul></div>
-          <div><p class="font-semibold text-slate-200 mb-1">Preparación</p><ol class="list-decimal pl-4 text-slate-300 space-y-1">${(r.steps || []).map(x => `<li>${x}</li>`).join('')}</ol></div>
+        <div class="mt-4 pt-4 border-t border-[var(--border)] space-y-3 text-sm">
+          <div><p class="font-bold text-main mb-1">Ingredientes:</p><ul class="list-disc pl-5 text-muted space-y-1 text-xs sm:text-sm">${(r.ing || []).map(x => `<li>${x}</li>`).join('')}</ul></div>
+          <div><p class="font-bold text-main mb-1">Preparación:</p><ol class="list-decimal pl-5 text-main space-y-1 text-xs sm:text-sm">${(r.steps || []).map(x => `<li>${x}</li>`).join('')}</ol></div>
         </div>
       </details>`;
   }).join('');
@@ -594,14 +706,14 @@ async function generateAiRecipe() {
     state.pendingAiRecipe = data.recipe;
     const r = data.recipe;
     document.getElementById('chefResult').innerHTML = `
-      <div class="card-soft p-4 space-y-2.5 text-xs">
-        <div class="flex justify-between items-center"><strong class="text-sm text-white">${r.title}</strong><span class="text-sky-400 font-bold">${r.kcal} kcal</span></div>
-        <ul class="list-disc pl-4 text-slate-300 space-y-0.5">${r.ing.map(x => `<li>${x}</li>`).join('')}</ul>
-        <button onclick="window.app.savePendingAiRecipe()" class="pressable w-full bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl">Guardar en Recetario</button>
+      <div class="card-soft p-4 space-y-2.5 text-sm">
+        <div class="flex justify-between items-center"><strong class="text-main">${r.title}</strong><span class="text-sky-500 font-bold">${r.kcal} cal</span></div>
+        <ul class="list-disc pl-5 text-xs text-muted space-y-1">${r.ing.map(x => `<li>${x}</li>`).join('')}</ul>
+        <button onclick="window.app.savePendingAiRecipe()" class="pressable w-full bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm">Guardar en mi Recetario</button>
       </div>`;
     document.getElementById('chefResult').classList.remove('hidden');
   } catch { toast('Error generando receta'); }
-  finally { btn.textContent = 'Generar con IA'; btn.disabled = false; }
+  finally { btn.textContent = 'Generar Receta con IA'; btn.disabled = false; }
 }
 
 async function savePendingAiRecipe() {
@@ -622,24 +734,24 @@ async function savePendingAiRecipe() {
 function setSemaforoCat(cat) { state.semaforoCat = cat; renderSemaforo(); }
 function renderSemaforo() {
   const tabs = [
-    { id: 'ROJO', label: 'Evitar', active: 'bg-rose-500/18 text-rose-300 border-rose-500/40' },
-    { id: 'AMARILLO', label: 'Medir', active: 'bg-amber-500/18 text-amber-300 border-amber-500/40' },
-    { id: 'VERDE', label: 'Base', active: 'bg-emerald-500/18 text-emerald-300 border-emerald-500/40' }
+    { id: 'ROJO', label: 'Evitar', active: 'bg-rose-500 text-white' },
+    { id: 'AMARILLO', label: 'Con medida', active: 'bg-amber-500 text-white' },
+    { id: 'VERDE', label: 'Recomendados', active: 'bg-emerald-500 text-white' }
   ];
   document.getElementById('semaforoTabs').innerHTML = tabs.map(t => `
-    <button onclick="window.app.setSemaforoCat('${t.id}')" class="pressable py-2.5 rounded-2xl text-xs font-bold border ${state.semaforoCat === t.id ? t.active : 'bg-white/[0.04] border-white/[0.06] text-slate-400'}">${t.label}</button>
+    <button onclick="window.app.setSemaforoCat('${t.id}')" class="pressable py-2.5 rounded-2xl text-xs sm:text-sm font-bold ${state.semaforoCat === t.id ? t.active : 'card text-muted'}">${t.label}</button>
   `).join('');
   const q = (document.getElementById('semaforoSearch').value || '').toLowerCase();
   const filtered = SEMAFORO.filter(i => q ? i.name.toLowerCase().includes(q) || i.desc.toLowerCase().includes(q) : i.cat === state.semaforoCat);
   document.getElementById('semaforoList').innerHTML = filtered.map(i => {
-    const dot = i.cat === 'VERDE' ? 'bg-emerald-400' : i.cat === 'ROJO' ? 'bg-rose-500' : 'bg-amber-400';
-    return `<div class="card p-4 flex items-start gap-3"><span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${dot}"></span><div><div class="text-sm font-semibold text-white">${i.name}</div><div class="text-xs text-slate-400 mt-0.5 leading-snug">${i.desc}</div></div></div>`;
+    const dot = i.cat === 'VERDE' ? 'bg-emerald-500' : i.cat === 'ROJO' ? 'bg-rose-500' : 'bg-amber-500';
+    return `<div class="card p-4 flex items-start gap-3"><span class="w-3 h-3 rounded-full mt-1.5 shrink-0 ${dot}"></span><div><div class="text-sm font-bold text-main">${i.name}</div><div class="text-xs text-muted mt-1 leading-snug">${i.desc}</div></div></div>`;
   }).join('');
 }
 
 // --- SÚPER + PRECIOS + PRESUPUESTO ---
 function saveShoppingLocal() {
-  localStorage.setItem('nutri_shopping_v5', JSON.stringify(state.shoppingItems));
+  localStorage.setItem('nutri_shopping_v6', JSON.stringify(state.shoppingItems));
   localStorage.setItem('nutri_super_budget', String(state.superBudget));
 }
 function updateBudget(val) { state.superBudget = Math.max(0, Number(val) || 0); saveShoppingLocal(); renderShoppingSummaryOnly(); }
@@ -665,37 +777,37 @@ function renderShoppingSummaryOnly() {
   const bar = document.getElementById('budgetBar'), badge = document.getElementById('viabilityBadge'), tip = document.getElementById('viabilityTip');
   bar.style.width = Math.min(100, (totalEst / budget) * 100) + '%';
   if (totalEst <= budget * 0.88) {
-    bar.className = 'h-full bg-emerald-400 transition-all duration-500';
-    badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-    badge.textContent = `Viable (+$${diff.toLocaleString('es-MX')})`;
-    tip.textContent = 'Tu menú semanal entra cómodo en el presupuesto.';
+    bar.className = 'h-full bg-emerald-500 transition-all duration-500';
+    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500';
+    badge.textContent = `Viable (Sobran $${diff.toLocaleString('es-MX')})`;
+    tip.textContent = 'Tu lista entra cómoda en el presupuesto semanal.';
   } else if (totalEst <= budget) {
-    bar.className = 'h-full bg-amber-400 transition-all duration-500';
-    badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30';
-    badge.textContent = `Justo (+$${diff.toLocaleString('es-MX')})`;
-    tip.textContent = 'Cerca del límite. Comprar verdura/fruta en mercado ahorra ~25%.';
+    bar.className = 'h-full bg-amber-500 transition-all duration-500';
+    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-500';
+    badge.textContent = `Justo (Quedan $${diff.toLocaleString('es-MX')})`;
+    tip.textContent = 'Cerca del tope. Comprar fruta y verdura en mercado ahorra ~25%.';
   } else {
     bar.className = 'h-full bg-rose-500 transition-all duration-500';
-    badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30';
-    badge.textContent = `Excede $${Math.abs(diff).toLocaleString('es-MX')}`;
-    tip.textContent = 'Tip ahorro: cambia pescado/frutos rojos por pollo, huevo, lentejas y papaya.';
+    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-500';
+    badge.textContent = `Excede por $${Math.abs(diff).toLocaleString('es-MX')}`;
+    tip.textContent = 'Tip ahorro: cambia pescado o frutos rojos por pollo, huevo, lentejas y papaya.';
   }
 }
 
 function renderShopping() {
   renderShoppingSummaryOnly();
   document.getElementById('shoppingList').innerHTML = state.shoppingItems.map((item, idx) => `
-    <div class="card p-3 flex items-center gap-2.5">
-      <button onclick="window.app.toggleShop(${idx})" class="pressable w-6 h-6 rounded-lg flex items-center justify-center text-xs shrink-0 ${item.checked ? 'bg-sky-400 text-slate-950 font-bold' : 'border border-slate-600'}">${item.checked ? '✓' : ''}</button>
-      <div class="flex-1 min-w-0" onclick="window.app.toggleShop(${idx})">
-        <div class="text-xs font-semibold truncate ${item.checked ? 'line-through text-slate-500' : 'text-slate-100'}">${item.name}</div>
-        <div class="text-[10px] text-slate-400">${item.cat || 'Básico'}</div>
+    <div class="card p-3.5 flex items-center gap-3">
+      <button onclick="window.app.toggleShop(${idx})" class="pressable w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 ${item.checked ? 'bg-sky-500 text-white font-bold' : 'border-2 border-slate-400/50'}">${item.checked ? '✓' : ''}</button>
+      <div class="flex-1 min-w-0 cursor-pointer" onclick="window.app.toggleShop(${idx})">
+        <div class="text-sm font-semibold truncate ${item.checked ? 'line-through text-muted' : 'text-main'}">${item.name}</div>
+        <div class="text-xs text-muted">${item.cat || 'Básico'}</div>
       </div>
-      <div class="flex items-center bg-white/[0.05] border border-white/10 rounded-xl px-2 py-1 shrink-0">
-        <span class="text-[11px] text-slate-400 mr-1">$</span>
-        <input type="number" min="0" value="${item.price}" oninput="window.app.updateItemPrice(${idx}, this.value)" class="w-14 bg-transparent text-xs font-bold text-right text-white focus:outline-none tabular-nums" />
+      <div class="flex items-center card-soft px-2.5 py-1 shrink-0">
+        <span class="text-xs text-muted mr-1">$</span>
+        <input type="number" min="0" value="${item.price}" oninput="window.app.updateItemPrice(${idx}, this.value)" class="w-16 !bg-transparent !border-0 text-sm font-bold text-right text-main tabular-nums p-0" />
       </div>
-      <button onclick="window.app.removeShopItem(${idx})" class="w-6 h-6 rounded-full text-slate-500 hover:text-rose-400 text-xs">✕</button>
+      <button onclick="window.app.removeShopItem(${idx})" class="w-7 h-7 rounded-full text-muted hover:text-rose-500 text-xs">✕</button>
     </div>`).join('');
 }
 
@@ -714,7 +826,7 @@ async function saveShoppingLog() {
 function setActiveChart(type) {
   state.activeChart = type;
   ['peso', 'cintura', 'inflamacion'].forEach(t => {
-    document.getElementById('chartTab-' + t).className = `pressable flex-1 py-1.5 rounded-lg text-[11px] font-semibold ${t === type ? 'bg-[#0A84FF] text-white' : 'text-slate-400'}`;
+    document.getElementById('chartTab-' + t).className = `pressable flex-1 py-2 rounded-xl text-xs font-bold ${t === type ? 'bg-[#0A84FF] text-white' : 'text-muted'}`;
   });
   renderCharts();
 }
@@ -722,10 +834,10 @@ function setActiveChart(type) {
 function renderCharts() {
   if (state.activeChart === 'peso') {
     const pts = [...state.progreso].reverse().filter(p => p.peso).slice(-10).map(p => ({ label: p.fecha.slice(5), value: p.peso }));
-    renderLineChart('mainChart', pts, { color: '#38BDF8', unit: 'kg' });
+    renderLineChart('mainChart', pts, { color: '#0A84FF', unit: 'kg' });
   } else if (state.activeChart === 'cintura') {
     const pts = [...state.progreso].reverse().filter(p => p.cintura).slice(-10).map(p => ({ label: p.fecha.slice(5), value: p.cintura }));
-    renderLineChart('mainChart', pts, { color: '#34D399', unit: 'cm' });
+    renderLineChart('mainChart', pts, { color: '#10B981', unit: 'cm' });
   } else {
     const pts = state.diarioHist.filter(d => d.inflamacion > 0).slice(-10).map(d => ({ label: d.fecha.slice(5), value: d.inflamacion }));
     renderLineChart('mainChart', pts, { color: '#F59E0B', unit: '/5' });
@@ -741,9 +853,9 @@ function renderProgress() {
   document.getElementById('weightBar').style.width = pct + '%';
 
   document.getElementById('weightHistory').innerHTML = state.progreso.map(p => `
-    <div class="card p-3.5 flex justify-between items-center">
-      <div><div class="text-sm font-bold tabular-nums">${p.peso} kg ${p.cintura ? `<span class="text-xs font-normal text-slate-400">· ${p.cintura} cm</span>` : ''}</div>${p.notas ? `<div class="text-[11px] text-slate-400">${p.notas}</div>` : ''}</div>
-      <span class="text-[11px] text-slate-400 tabular-nums">${p.fecha}</span>
+    <div class="card p-4 flex justify-between items-center">
+      <div><div class="text-sm font-bold text-main tabular-nums">${p.peso} kg ${p.cintura ? `<span class="text-xs font-normal text-muted">· Cintura ${p.cintura} cm</span>` : ''}</div>${p.notas ? `<div class="text-xs text-muted mt-0.5">${p.notas}</div>` : ''}</div>
+      <span class="text-xs text-muted tabular-nums">${p.fecha}</span>
     </div>`).join('');
   renderCharts();
 }
@@ -771,19 +883,19 @@ function labStatusBadge(key, val) {
   if (val === null || val === undefined || val === '') return '';
   const ref = LAB_REFS[key];
   if (!ref) return '';
-  if (val <= ref.okMax) return '<span class="text-emerald-400">● Normal</span>';
-  if (val <= ref.warnMax) return '<span class="text-amber-400">● Límite</span>';
-  return '<span class="text-rose-400">● Alto</span>';
+  if (val <= ref.okMax) return '<span class="text-emerald-500 font-bold">● Normal</span>';
+  if (val <= ref.warnMax) return '<span class="text-amber-500 font-bold">● Límite</span>';
+  return '<span class="text-rose-500 font-bold">● Alto</span>';
 }
 
 function renderLabs() {
   const el = document.getElementById('labsHistory');
-  if (!state.labs.length) { el.innerHTML = '<p class="text-xs text-slate-500 text-center py-4">Sin estudios registrados aún.</p>'; return; }
+  if (!state.labs.length) { el.innerHTML = '<p class="text-xs text-muted text-center py-6">Aún no has guardado estudios de laboratorio.</p>'; return; }
   el.innerHTML = state.labs.map(l => `
-    <div class="card p-4 space-y-2.5">
-      <div class="flex justify-between border-b border-white/10 pb-2"><span class="text-xs font-bold text-sky-400">Estudio Clínico</span><span class="text-xs text-slate-400 tabular-nums">${l.fecha}</span></div>
-      <div class="grid grid-cols-2 gap-2 text-[11px]">
-        ${['glucosa', 'trigliceridos', 'colesterol', 'alt', 'ast', 'hba1c'].map(k => l[k] !== null && l[k] !== '' ? `<div class="card-soft p-2.5 flex justify-between items-center"><div><span class="text-slate-400 block">${LAB_REFS[k].label.split(' ')[0]}</span><strong class="text-white text-xs tabular-nums">${l[k]}</strong></div><div class="text-[10px]">${labStatusBadge(k, l[k])}</div></div>` : '').join('')}
+    <div class="card p-4 space-y-3">
+      <div class="flex justify-between border-b border-[var(--border)] pb-2"><span class="text-xs font-bold text-sky-500">Estudio Clínico</span><span class="text-xs text-muted tabular-nums">${l.fecha}</span></div>
+      <div class="grid grid-cols-2 gap-2.5 text-xs">
+        ${['glucosa', 'trigliceridos', 'colesterol', 'alt', 'ast', 'hba1c'].map(k => l[k] !== null && l[k] !== '' ? `<div class="card-soft p-2.5 flex justify-between items-center"><div><span class="text-muted block text-[11px]">${LAB_REFS[k].label}</span><strong class="text-main text-sm tabular-nums">${l[k]}</strong></div><div class="text-[11px]">${labStatusBadge(k, l[k])}</div></div>` : '').join('')}
       </div>
     </div>`).join('');
 }
@@ -809,7 +921,7 @@ async function saveLab() {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'saveLab', userId: state.currentUserId, data: entry })
     });
-    toast('Estudios guardados en Sheets ✓');
+    toast('Estudios guardados ✓');
   } catch { toast('Guardado localmente'); }
 }
 
@@ -821,6 +933,8 @@ function openSettings() {
   document.getElementById('profKcal').value = u.kcalGoal;
   document.getElementById('profWater').value = u.waterGoal;
   document.getElementById('profGoalWeight').value = u.goalWeight;
+  document.getElementById('profTheme').value = u.theme || 'dark';
+  document.getElementById('profFont').value = u.fontSize || 'normal';
   document.getElementById('gasUrlInput').value = state.gasUrl;
   document.getElementById('settingsModal').classList.remove('hidden');
 }
@@ -836,12 +950,16 @@ async function saveSettings() {
   u.kcalGoal = Number(document.getElementById('profKcal').value) || 2000;
   u.waterGoal = Number(document.getElementById('profWater').value) || 3000;
   u.goalWeight = Number(document.getElementById('profGoalWeight').value) || u.goalWeight;
+  u.theme = document.getElementById('profTheme').value;
+  u.fontSize = document.getElementById('profFont').value;
 
   state.gasUrl = document.getElementById('gasUrlInput').value.trim() || DEFAULT_GAS_URL;
-  localStorage.setItem('nutri_users', JSON.stringify(state.users));
+  localStorage.setItem('nutri_users_v6', JSON.stringify(state.users));
   localStorage.setItem('nutri_gas_url', state.gasUrl);
 
+  applyAppearance(u.theme, u.fontSize);
   document.getElementById('activeUserBadge').textContent = u.name;
+  document.getElementById('sidebarUserName').textContent = u.name;
   document.getElementById('goalWeightDisplay').textContent = `${u.goalWeight.toFixed(1)} kg`;
   closeSettings();
   renderHoy(); renderMeals(); renderProgress();
@@ -863,8 +981,11 @@ async function syncFromServer() {
     const data = await res.json();
     if (data.status === 'ok') {
       if (data.users && data.users.length) {
-        state.users = data.users;
-        localStorage.setItem('nutri_users', JSON.stringify(state.users));
+        // Preservar preferencias locales de tema/fuente
+        const prefs = {};
+        state.users.forEach(u => { prefs[u.id] = { theme: u.theme, fontSize: u.fontSize }; });
+        state.users = data.users.map(u => ({ ...u, ...(prefs[u.id] || { theme: 'dark', fontSize: 'normal' }) }));
+        localStorage.setItem('nutri_users_v6', JSON.stringify(state.users));
       }
       state.hoy = data.hoy;
       if (data.diarioHist) state.diarioHist = data.diarioHist;
@@ -884,16 +1005,18 @@ async function syncFromServer() {
 
       const u = getCurrentUser();
       document.getElementById('activeUserBadge').textContent = u.name;
+      document.getElementById('sidebarUserName').textContent = u.name;
       document.getElementById('goalWeightDisplay').textContent = `${u.goalWeight.toFixed(1)} kg`;
       renderHoy(); renderMeals(); renderRecipes(); renderProgress(); renderScanHistory(); renderLabs();
-      document.getElementById('syncBadge').textContent = 'En la nube ✓';
+      document.getElementById('syncBadge').textContent = 'Guardado ✓';
     }
   } catch { document.getElementById('syncBadge').textContent = 'Local'; }
 }
 
 window.app = {
   selectLoginUser, backToUsers, pressPin, backspacePin, logoutUser,
-  switchTab, switchSubTab, addWater, toggleHabit, setInflamacion, toggleTransito,
+  toggleQuickTheme, switchTab, switchSubTab, openRescueModal, closeRescueModal, setRescueTab,
+  printDoctorReport, addWater, toggleHabit, setInflamacion, toggleTransito,
   openMealSheet, closeMealSheet, estimateMealWithAI, addMealManual, quickLogRecipeByIdx, removeMealLocal,
   generateWeeklyReport, setScanMode, handleImageSelected, setRecipeCat,
   toggleMenuRecipe, buildShoppingFromMenu, openChefModal, closeChefModal,
@@ -904,4 +1027,5 @@ window.app = {
 };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
+applyAppearance('dark', 'normal');
 renderUserSelect();

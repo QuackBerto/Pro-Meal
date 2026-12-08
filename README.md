@@ -1,13 +1,12 @@
-# NutriPlan Pro v5 (Rediseño Premium iOS & Android + Safe-Area Notch)
+# NutriPlan Pro v6 (PC + Móvil Real, Modo Oscuro/Claro, Guía de Rescate y Reporte Médico)
 
-## Mejoras de Interfaz y Adaptación Móvil
-- **Cero traslape con el Notch / Dynamic Island (iPhone) y barra de gestos (Android):**
-  - Header superior con `padding-top: calc(env(safe-area-inset-top) + 12px)` y degradado translúcido.
-  - Pantalla de PIN, Bottom Sheets y notificaciones *Toast* aislados con `env(safe-area-inset-top)` y `env(safe-area-inset-bottom)`.
-  - Inputs en `16px` para evitar el auto-zoom accidental de Safari en iPhone.
-- **Diseño nativo renovado:**
-  - Tipografía **Plus Jakarta Sans** con números tabulares (`tabular-nums`).
-  - Fondo oscuro con iluminación ambiental sutil, tarjetas *Apple Glass* con bisel superior y **Dock flotante inferior**.
-  - **Bottom Sheets** deslizables para registrar comidas, usar el Chef IA y editar tu perfil/PIN sin saturar la pantalla principal.
-  - Teclado de **PIN estilo iOS** con botones circulares táctiles.
-  - **Viewfinder de cámara** con esquinas iluminadas y láser animado en el Escáner IA.
+## Novedades v6
+1. **Diseño Adaptativo Real (PC vs. Móvil):**
+   - **En Computadora:** Menú lateral fijo a la izquierda (**Sidebar**) y paneles en 2 y 3 columnas (Recetas, Semáforo, Progreso y Súper) aprovechando todo el monitor.
+   - **En iPhone y Android:** Interfaz limpia de una sola columna con barra inferior fija, botones claros y márgenes seguros para *Notch*, *Dynamic Island* y barra de gestos.
+2. **Modo Oscuro / Claro y Tamaño de Letra por Perfil:**
+   - Botón rápido arriba a la derecha (`☀️ Claro / 🌙 Oscuro`) y opción de **Letra Grande** en ⚙️ Perfil, guardado de forma independiente para cada uno de los 2 usuarios.
+3. **Guía Rápida de Rescate (`🆘 Hambre, Inflamación o Estreñimiento`):**
+   - Acceso directo en *Hoy* (y en el menú lateral de PC) con soluciones inmediatas y seguras.
+4. **Hoja de Resumen para el Doctor (`🖨️ Imprimir / PDF`):**
+   - Genera un reporte clínico limpio con peso actual, cambio vs. inicio, promedio de agua/inflamación/tránsito y tabla de estudios de laboratorio, listo para imprimir desde PC o guardar como PDF.
