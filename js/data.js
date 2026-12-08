@@ -1,4 +1,4 @@
-// Datos base de NutriPlan Pro v6
+// Datos base de NutriPlan Pro v7 (Recetario Batch Cooking 3-5 días + Fotos Reales)
 export const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzaNefAA9szElDITz1Im4eS6RmlrbGv9sbC6gm3_flGa9aG_yYLmSJGJs3BJFbgKX9QOg/exec';
 
 export const DEFAULT_USERS = [
@@ -47,10 +47,10 @@ export const RESCUE_GUIDES = {
 };
 
 export const CATEGORY_THEME = {
-  Desayuno: { bg: 'bg-amber-500/15 text-amber-500', icon: '🥣' },
-  Comida:   { bg: 'bg-emerald-500/15 text-emerald-500', icon: '🍲' },
-  Cena:     { bg: 'bg-sky-500/15 text-sky-500', icon: '🥗' },
-  Salsas:   { bg: 'bg-rose-500/15 text-rose-500', icon: '🌶️' }
+  Desayuno: { grad: 'from-amber-500 to-orange-500', pill: 'bg-amber-500/20 text-amber-400', icon: '🥣' },
+  Comida:   { grad: 'from-emerald-500 to-teal-500', pill: 'bg-emerald-500/20 text-emerald-400', icon: '🍲' },
+  Cena:     { grad: 'from-sky-500 to-indigo-500', pill: 'bg-sky-500/20 text-sky-400', icon: '🥗' },
+  Salsas:   { grad: 'from-rose-500 to-red-500', pill: 'bg-rose-500/20 text-rose-400', icon: '🌶️' }
 };
 
 export const BASE_SHOPPING_CATALOG = [
@@ -74,24 +74,193 @@ export const BASE_SHOPPING_CATALOG = [
 ];
 
 export const RECIPES = [
-  { id: 'r1', cat: 'Desayuno', title: 'Bowl de Yogur Griego, Papaya y Chía', time: '5 min', kcal: 340, prot: 22, fibra: 9, tag: 'Anti-estreñimiento', icon: '🥣', img: '', shopIds: ['yogur', 'papaya', 'avena_chia'], ing: ['1 taza yogur griego sin azúcar', '1 taza papaya picada', '3 cdas avena', '1 cda chía hidratada', 'Canela al gusto'], steps: ['Mezcla yogur con avena y canela.', 'Agrega papaya y chía hidratada encima.'] },
-  { id: 'r2', cat: 'Desayuno', title: 'Avena Nocturna con Manzana y Linaza', time: '5 min', kcal: 360, prot: 18, fibra: 10, tag: 'Listo al despertar', icon: '🍎', img: '', shopIds: ['yogur', 'papaya', 'avena_chia'], ing: ['½ taza avena', '½ taza yogur griego + ½ taza agua', '½ manzana picada', '1 cda linaza molida', 'Canela'], steps: ['Mezcla todo en un frasco la noche anterior.', 'Refrigera y disfruta frío por la mañana.'] },
-  { id: 'r3', cat: 'Desayuno', title: 'Huevo a la Mexicana con Nopales', time: '12 min', kcal: 310, prot: 26, fibra: 6, tag: 'Económico', icon: '🍳', img: '', shopIds: ['huevo', 'verduras_vapor', 'jitomate_tomate', 'tortillas'], ing: ['2 huevos + 2 claras', '1 taza nopales cocidos', '½ jitomate, cebolla y cilantro', 'Pimienta y ajo en polvo', '1 tortilla de maíz'], steps: ['Saltea cebolla y jitomate 2 min.', 'Agrega nopales y huevos batidos; sirve con 1 tortilla.'] },
-  { id: 'r4', cat: 'Desayuno', title: 'Licuado Verde Proteico', time: '5 min', kcal: 290, prot: 20, fibra: 8, tag: 'Rápido', icon: '🥤', img: '', shopIds: ['yogur', 'espinaca_champi', 'papaya', 'avena_chia', 'basicos_sabor'], ing: ['1 taza yogur griego', '1 puño espinaca', '½ manzana verde y ¼ pepino', '1 cda chía + 1 taza agua + ½ limón'], steps: ['Licúa espinaca, pepino, manzana y agua.', 'Agrega yogur, chía y limón; pulsa 5 seg.'] },
-  { id: 'r5', cat: 'Desayuno', title: 'Hotcakes de Avena y Plátano (Sin Harina)', time: '15 min', kcal: 380, prot: 19, fibra: 7, tag: 'Fin de semana', icon: '🥞', img: '', shopIds: ['avena_chia', 'frutos_rojos', 'huevo'], ing: ['½ taza avena molida', '½ plátano maduro', '1 huevo + 2 claras', 'Polvo para hornear y canela', 'Frutos rojos'], steps: ['Licúa todo menos los frutos rojos.', 'Cocina en sartén a fuego bajo 2 min por lado.'] },
-  { id: 'r6', cat: 'Comida', title: 'Pollo Deshebrado en Salsa Casera (4 días)', time: '35 min', kcal: 480, prot: 44, fibra: 6, tag: 'Preparación semanal', icon: '🍲', img: '', shopIds: ['pollo', 'jitomate_tomate', 'arroz_papa', 'verduras_vapor', 'basicos_sabor'], ing: ['800 g pechuga (4 porciones)', '5 jitomates, ¼ cebolla, 2 ajos', 'Laurel, pimienta y orégano', '¾ taza arroz + verdura al vapor por porción'], steps: ['Cuece y deshebra el pollo.', 'Asa y licúa jitomate con ajo y cebolla; guisa el pollo 10 min y divide en 4 recipientes.'] },
-  { id: 'r7', cat: 'Comida', title: 'Fajitas de Pollo al Limón y Comino', time: '20 min', kcal: 460, prot: 42, fibra: 7, tag: 'Sin sal', icon: '🍋', img: '', shopIds: ['pollo', 'basicos_sabor', 'especias', 'verduras_vapor', 'arroz_papa'], ing: ['200 g pechuga en tiras', 'Limón, ajo en polvo, comino y pimienta', '1 calabaza y 1 chayote al vapor', '½ taza papa o camote cocido'], steps: ['Marina el pollo 10 min y sella en sartén.', 'Sirve con verduras al vapor y camote o papa.'] },
-  { id: 'r8', cat: 'Comida', title: 'Pescado Blanco Empapelado con Epazote', time: '20 min', kcal: 410, prot: 38, fibra: 6, tag: 'Ligero para el hígado', icon: '🐟', img: '', shopIds: ['pescado', 'verduras_vapor', 'jitomate_tomate', 'basicos_sabor', 'arroz_papa'], ing: ['200 g tilapia, basa o robalo', 'Calabaza y jitomate en rodajas', 'Epazote, limón, ajo y pimienta', '¾ taza arroz cocido'], steps: ['Envuelve en aluminio con verduras y especias.', 'Cocina en comal tapado 12 a 15 min.'] },
-  { id: 'r9', cat: 'Comida', title: 'Pechuga en Salsa Verde con Nopales', time: '25 min', kcal: 490, prot: 44, fibra: 8, tag: 'Rinde varios días', icon: '🫑', img: '', shopIds: ['pollo', 'jitomate_tomate', 'verduras_vapor', 'basicos_sabor', 'tortillas'], ing: ['200 g pechuga en cubos', '5 tomates verdes, cilantro, ajo y cebolla', '1 taza nopales cocidos', 'Comino, ½ limón y 2 tortillas'], steps: ['Hierve tomates y licúa con especias y limón.', 'Dora el pollo, agrega salsa y nopales; hierve 8 min.'] },
-  { id: 'r10', cat: 'Comida', title: 'Plato de Pollo Asado, Lentejas y Chayote', time: '25 min', kcal: 510, prot: 45, fibra: 11, tag: 'Alta fibra', icon: '🥗', img: '', shopIds: ['pollo', 'leguminosas', 'verduras_vapor', 'aguacate', 'basicos_sabor'], ing: ['180 g pechuga asada', '¾ taza lentejas (remojadas 8h antes)', '1 taza chayote al vapor', '¼ aguacate y limón'], steps: ['Remoja lentejas 8h y tira esa agua antes de cocer (evita gases).', 'Sirve con pollo, chayote y aguacate.'] },
-  { id: 'r11', cat: 'Comida', title: 'Caldo Tlalpeño Casero Sin Consomé', time: '35 min', kcal: 450, prot: 40, fibra: 9, tag: 'Reconfortante', icon: '🍵', img: '', shopIds: ['pollo', 'leguminosas', 'verduras_vapor', 'aguacate', 'basicos_sabor'], ing: ['200 g pollo en caldo sin grasa', '½ taza garbanzo cocido', '1 taza chayote, calabaza y ejotes', 'Epazote, ajo, ¼ aguacate y limón'], steps: ['Cuece verduras en el caldo natural con epazote.', 'Agrega pollo y garbanzos; sirve con aguacate y limón.'] },
-  { id: 'r12', cat: 'Cena', title: 'Huevo Revuelto con Espinaca', time: '10 min', kcal: 310, prot: 23, fibra: 4, tag: 'Digestión ligera', icon: '🥬', img: '', shopIds: ['huevo', 'espinaca_champi', 'tortillas'], ing: ['2 huevos + 2 claras', '1 taza espinaca o nopales', 'Pimienta y ajo en polvo', '1 tortilla de maíz'], steps: ['Saltea espinaca 2 min.', 'Agrega huevo batido a fuego bajo y sirve con 1 tortilla.'] },
-  { id: 'r13', cat: 'Cena', title: 'Queso Panela Asado con Aguacate', time: '8 min', kcal: 330, prot: 24, fibra: 6, tag: 'Muy rápido', icon: '🧀', img: '', shopIds: ['panela', 'verduras_vapor', 'aguacate', 'tortillas'], ing: ['120 g queso panela', '2 nopales asados', '¼ aguacate y orégano', '1 tortilla de maíz'], steps: ['Asa panela y nopales en comal.', 'Sirve con aguacate y salsa sin sal.'] },
-  { id: 'r14', cat: 'Cena', title: 'Tacos de Lechuga con Pollo a la Plancha', time: '12 min', kcal: 290, prot: 34, fibra: 5, tag: 'Ligero', icon: '🌮', img: '', shopIds: ['pollo', 'verduras_vapor', 'aguacate', 'basicos_sabor'], ing: ['150 g pechuga a la plancha', '4 hojas de lechuga o calabaza asada', '¼ aguacate, cilantro y limón'], steps: ['Cocina el pollo con especias.', 'Arma los tacos en hojas de lechuga con aguacate.'] },
-  { id: 'r15', cat: 'Cena', title: 'Omelette de Champiñones y Espinaca', time: '12 min', kcal: 320, prot: 26, fibra: 4, tag: 'Alta proteína', icon: '🍄', img: '', shopIds: ['huevo', 'espinaca_champi', 'panela'], ing: ['2 huevos + 2 claras', '1 taza champiñones', '½ taza espinaca + 40 g panela'], steps: ['Saltea champiñones y espinaca.', 'Cocina el huevo extendido, rellena con verduras y panela, dobla.'] },
-  { id: 'r16', cat: 'Salsas', title: 'Salsa Verde Casera Sin Sal', time: '12 min', kcal: 25, prot: 1, fibra: 2, tag: 'Sin sodio', icon: '🌶️', img: '', shopIds: ['jitomate_tomate', 'basicos_sabor', 'especias'], ing: ['6 tomates verdes', 'Ajo, cebolla, cilantro', '½ limón y comino'], steps: ['Hierve tomates 6 min y licúa con ajo, cilantro, comino y limón.'] },
-  { id: 'r17', cat: 'Salsas', title: 'Salsa Roja Asada Sin Sal', time: '15 min', kcal: 30, prot: 1, fibra: 2, tag: 'Para todo', icon: '🍅', img: '', shopIds: ['jitomate_tomate', 'basicos_sabor', 'especias'], ing: ['4 jitomates, 2 ajos, ¼ cebolla', 'Orégano, pimienta y ½ limón'], steps: ['Asa en comal y licúa en pulsos cortos con orégano y limón.'] },
-  { id: 'r18', cat: 'Salsas', title: 'Mezcla de Especias "Cero Sal"', time: '3 min', kcal: 0, prot: 0, fibra: 0, tag: 'Tener en frasco', icon: '🧂', img: '', shopIds: ['especias'], ing: ['2 cdas ajo en polvo (sin sal)', '2 cdas cebolla en polvo', '1 cda paprika, 1 cda orégano, 1 cdita comino y pimienta'], steps: ['Mezcla en un frasco seco y úsalo diario en tus comidas.'] }
+  // --- DESAYUNOS ---
+  {
+    id: 'r1', cat: 'Desayuno', title: 'Bowl de Yogur Griego, Papaya y Chía',
+    time: '5 min', kcal: 340, prot: 22, fibra: 9, tag: 'Anti-estreñimiento', icon: '🥣',
+    days: 'Prepara 4 días', perDay: '1 taza yogur + 1 taza papaya + 1 cda chía',
+    storage: 'Deja la papaya picada y la chía hidratada en frascos separados en el refri hasta por 4 días. Arma en 1 minuto cada mañana.',
+    img: 'https://images.unsplash.com/photo-1511690656952-34342bb7c2f2?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['yogur', 'papaya', 'avena_chia'],
+    ing: ['Para 4 días: 1 L yogur griego natural sin azúcar', '4 tazas papaya picada en cubos', '12 cdas avena en hojuelas', '4 cdas chía hidratadas en 1 taza de agua', 'Canela en polvo al gusto'],
+    steps: ['El domingo hidrata la chía en un frasco con agua y pica la papaya.', 'Cada mañana sirve 1 taza de yogur, 3 cdas de avena, canela, papaya y 1 cda de gel de chía.']
+  },
+  {
+    id: 'r2', cat: 'Desayuno', title: 'Avena Nocturna (Overnight Oats) Manzana y Linaza',
+    time: '10 min', kcal: 360, prot: 18, fibra: 10, tag: '4 frascos listos', icon: '🍎',
+    days: 'Rinde 4 días', perDay: '1 frasco individual (350 ml)',
+    storage: 'Se conserva perfecto 4 días en refrigeración bien tapado. Solo abres y comes frío.',
+    img: 'https://images.unsplash.com/photo-1517673132405-a56a62b18caf?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['yogur', 'papaya', 'avena_chia'],
+    ing: ['Para 4 frascos: 2 tazas avena en hojuelas', '2 tazas yogur griego + 2 tazas agua', '2 manzanas picadas con cáscara', '4 cdas linaza molida', 'Canela y vainilla natural sin azúcar'],
+    steps: ['Divide en 4 frascos: ½ taza avena, ½ taza yogur, ½ taza agua y 1 cda linaza en cada uno.', 'Agrega media manzana picada y canela; mezcla bien y refrigera para toda la semana.']
+  },
+  {
+    id: 'r3', cat: 'Desayuno', title: 'Huevo a la Mexicana con Nopales Asados',
+    time: '12 min', kcal: 310, prot: 26, fibra: 6, tag: 'Al momento', icon: '🍳',
+    days: '1 día (o base 4 días)', perDay: '2 huevos + 2 claras + 1 taza nopales + 1 tortilla',
+    storage: 'Cuece 4 tazas de nopales el domingo y guárdalos escurridos en el refri; así solo haces el huevo en 5 minutos.',
+    img: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['huevo', 'verduras_vapor', 'jitomate_tomate', 'tortillas'],
+    ing: ['2 huevos enteros + 2 claras', '1 taza nopales cocidos y escurridos', '½ jitomate, cebolla y cilantro picados', 'Pimienta y ajo en polvo sin sal', '1 tortilla de maíz'],
+    steps: ['Saltea cebolla y jitomate 2 min con 1 cdita de aceite de oliva.', 'Agrega los nopales cocidos y el huevo batido con especias; sirve con 1 tortilla.']
+  },
+  {
+    id: 'r4', cat: 'Desayuno', title: 'Licuado Verde Proteico Desinflamatorio',
+    time: '5 min', kcal: 290, prot: 20, fibra: 8, tag: 'Rápido', icon: '🥤',
+    days: 'Bolsitas para 5 días', perDay: '1 vaso grande (450 ml)',
+    storage: 'Arma 5 bolsitas en el congelador con espinaca, pepino y manzana. Cada mañana solo licúas con yogur y agua.',
+    img: 'https://images.unsplash.com/photo-1610970881699-44a5587cabec?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['yogur', 'espinaca_champi', 'papaya', 'avena_chia', 'basicos_sabor'],
+    ing: ['1 taza yogur griego sin azúcar', '1 puño grande de espinaca lavada', '½ manzana verde y ¼ pepino sin semillas', '1 cda chía + 1 taza agua + jugo de ½ limón'],
+    steps: ['Licúa primero espinaca, pepino, manzana y agua hasta que quede terso.', 'Agrega yogur, chía y limón; pulsa 5 segundos y toma despacio.']
+  },
+  {
+    id: 'r5', cat: 'Desayuno', title: 'Hotcakes de Avena y Plátano (Sin Harina)',
+    time: '15 min', kcal: 380, prot: 19, fibra: 7, tag: 'Fin de semana', icon: '🥞',
+    days: 'Rinde 2 días', perDay: '3 hotcakes medianos + frutos rojos',
+    storage: 'Duran 3 días en refri; calienta 30 segundos en comal o tostador.',
+    img: 'https://images.unsplash.com/photo-1528207776546-365bb710ee93?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['avena_chia', 'frutos_rojos', 'huevo'],
+    ing: ['1 taza avena molida (para 2 días)', '1 plátano maduro', '2 huevos + 4 claras', '1 cdita polvo para hornear y canela', 'Frutos rojos frescos para servir'],
+    steps: ['Licúa avena, plátano, huevos, claras, canela y polvo para hornear.', 'Cocina en sartén antiadherente a fuego bajo 2 min por lado y sirve con frutos rojos.']
+  },
+
+  // --- COMIDAS (ENFOCADAS EN BATCH COOKING 4 A 5 DÍAS) ---
+  {
+    id: 'r6', cat: 'Comida', title: 'Pollo Deshebrado en Salsa Casera (Meal Prep 4 Días)',
+    time: '35 min', kcal: 480, prot: 44, fibra: 6, tag: 'Batch 4 días', icon: '🍲',
+    days: 'Rinde 4 días (Lun-Jue)', perDay: '1 tupper: 200g pollo + ¾ taza arroz + 1 taza verdura',
+    storage: 'Aguanta perfecto 4 días en refrigeración. Al recalentar en microondas agrega 1 cucharada de agua para que quede jugoso.',
+    img: 'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['pollo', 'jitomate_tomate', 'arroz_papa', 'verduras_vapor', 'basicos_sabor'],
+    ing: ['800 g pechuga de pollo (rinde 4 tuppers)', '6 jitomates maduros, ¼ cebolla y 2 ajos', 'Laurel, pimienta negra y orégano (cero consomé)', '3 tazas arroz blanco ya cocido', '4 tazas calabaza y chayote cocidos al vapor'],
+    steps: ['Cuece el pollo con cebolla, ajo y laurel; deshebra y reserva 1 taza del caldo.', 'Asa los jitomates con ajo y cebolla; licúa con el caldo y orégano.', 'Guisa el pollo en la salsa 10 min. Reparte en 4 tuppers con ¾ taza de arroz y 1 taza de verdura cocida.']
+  },
+  {
+    id: 'r7', cat: 'Comida', title: 'Fajitas de Pollo al Limón y Comino (Meal Prep 4 Días)',
+    time: '25 min', kcal: 460, prot: 42, fibra: 7, tag: 'Batch 4 días', icon: '🍋',
+    days: 'Rinde 4 días (4 tuppers)', perDay: '200g fajitas + 1 taza verdura vapor + ½ taza camote/papa',
+    storage: 'Conserva 4 días en refri en contenedores herméticos. El limón mantiene el pollo tierno.',
+    img: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['pollo', 'basicos_sabor', 'especias', 'verduras_vapor', 'arroz_papa'],
+    ing: ['800 g pechuga de pollo en tiras', 'Jugo de 3 limones, ajo en polvo sin sal, comino y pimienta', '4 calabazas y 2 chayotes en bastones al vapor', '2 papas o camotes medianos cocidos en cubos'],
+    steps: ['Marina todo el pollo 15 min con limón y especias.', 'Sella en sartén grande por tandas con 2 cditas de aceite de oliva.', 'Divide en 4 tuppers iguales junto con las verduras al vapor y el camote/papa.']
+  },
+  {
+    id: 'r8', cat: 'Comida', title: 'Pechuga en Salsa Verde con Nopales (Meal Prep 5 Días)',
+    time: '30 min', kcal: 490, prot: 44, fibra: 8, tag: 'Batch 5 días', icon: '🫑',
+    days: 'Rinde 5 días (Lun-Vie)', perDay: '200g pollo en salsa verde + nopales + 2 tortillas maíz',
+    storage: 'Dura 4 días en refri; congela el tupper del día 5 y bájalo al refri el jueves por la noche.',
+    img: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['pollo', 'jitomate_tomate', 'verduras_vapor', 'basicos_sabor', 'tortillas'],
+    ing: ['1 kg pechuga de pollo en cubos', '12 tomates verdes, 1 manojo cilantro, 2 ajos y ¼ cebolla', '5 tazas nopales cocidos y enjuagados', 'Comino, jugo de 1 limón y tortillas de maíz (2 por día)'],
+    steps: ['Hierve los tomates 6 min y licúa con ajo, cebolla, cilantro, comino y limón.', 'Dora el pollo en olla grande, vierte la salsa verde y los nopales; hierve 12 min.', 'Reparte en 5 tuppers. Lleva tus 2 tortillas aparte para calentar al comer.']
+  },
+  {
+    id: 'r9', cat: 'Comida', title: 'Bowl de Pollo Asado, Lentejas y Chayote (4 Días)',
+    time: '35 min', kcal: 510, prot: 45, fibra: 11, tag: 'Batch 4 días · Fibra', icon: '🥗',
+    days: 'Rinde 4 días', perDay: '180g pollo + ¾ taza lentejas + 1 taza chayote + ¼ aguacate',
+    storage: 'Guarda pollo, lentejas y chayote juntos hasta 4 días. Agrega el aguacate fresco justo al momento de comer.',
+    img: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['pollo', 'leguminosas', 'verduras_vapor', 'aguacate', 'basicos_sabor'],
+    ing: ['750 g pechuga asada con orégano y pimienta', '1.5 tazas lentejas secas (remojadas 8h antes para evitar gases)', '4 tazas chayote y zanahoria al vapor', '1 aguacate (¼ por día) y limones'],
+    steps: ['Remoja las lentejas 8h, tira esa agua y cuécelas en agua limpia con ajo y laurel.', 'Asa el pollo en sartén y cuece el chayote al vapor.', 'Divide en 4 tuppers y añade ¼ de aguacate fresco el día que lo comas.']
+  },
+  {
+    id: 'r10', cat: 'Comida', title: 'Caldo Tlalpeño Casero Sin Consomé (4 Días)',
+    time: '40 min', kcal: 450, prot: 40, fibra: 9, tag: 'Batch 4 días', icon: '🍵',
+    days: 'Rinde 4 días', perDay: '1 tazón grande (200g pollo + garbanzo + verduras)',
+    storage: 'Conserva en olla o 4 frascos/tuppers herméticos hasta 4 días. Al día 2 sabe todavía mejor.',
+    img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['pollo', 'leguminosas', 'verduras_vapor', 'aguacate', 'basicos_sabor'],
+    ing: ['800 g pechuga de pollo en 2.5 L de agua (desgrasado)', '2 tazas garbanzo cocido', '4 tazas chayote, calabaza y ejotes picados', 'Ramas de epazote, ajo, cebolla y 1 chipotle opcional', 'Aguacate y limón al servir'],
+    steps: ['Cuece el pollo con ajo y cebolla, retira la espuma/grasa y deshebra.', 'Cuece las verduras y el garbanzo en ese caldo natural con epazote por 15 min.', 'Regresa el pollo y divide en 4 porciones. Sirve con limón y ¼ aguacate.']
+  },
+  {
+    id: 'r11', cat: 'Comida', title: 'Filete de Pescado Blanco Empapelado con Epazote',
+    time: '20 min', kcal: 410, prot: 38, fibra: 6, tag: 'Rinde 2 días', icon: '🐟',
+    days: 'Rinde 2 días (ideal Vie-Sáb)', perDay: '200g filete + verduras + ¾ taza arroz cocido',
+    storage: 'El pescado dura máximo 2 días en refrigeración; es ideal para cocinar el jueves noche o viernes.',
+    img: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['pescado', 'verduras_vapor', 'jitomate_tomate', 'basicos_sabor', 'arroz_papa'],
+    ing: ['400 g filete tilapia, basa o robalo (2 porciones)', '2 tazas calabaza en rodajas y 1 jitomate', 'Epazote fresco, jugo de 2 limones, ajo y pimienta', '1.5 tazas arroz blanco cocido'],
+    steps: ['Arma 2 paquetes en papel aluminio con pescado, verduras, epazote, limón y pimienta.', 'Cocina en comal tapado a fuego medio 12-15 minutos.']
+  },
+
+  // --- CENAS ---
+  {
+    id: 'r12', cat: 'Cena', title: 'Huevo Revuelto con Espinaca Anti-Inflamatorio',
+    time: '10 min', kcal: 310, prot: 23, fibra: 4, tag: 'Digestión ligera', icon: '🥬',
+    days: 'Al momento (10 min)', perDay: '2 huevos + 2 claras + espinaca + 1 tortilla',
+    storage: 'Ten la espinaca ya lavada y desinfectada en el refri para cocinar esta cena en minutos.',
+    img: 'https://images.unsplash.com/photo-1510693206972-df098062cb71?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['huevo', 'espinaca_champi', 'tortillas'],
+    ing: ['2 huevos enteros + 2 claras', '1 taza espinaca fresca', 'Pimienta negra y ajo en polvo sin sal', '1 tortilla de maíz'],
+    steps: ['Saltea la espinaca 2 min hasta reducir su volumen.', 'Agrega el huevo batido a fuego bajo y acompaña con 1 tortilla de maíz.']
+  },
+  {
+    id: 'r13', cat: 'Cena', title: 'Queso Panela Asado con Aguacate y Nopales',
+    time: '8 min', kcal: 330, prot: 24, fibra: 6, tag: 'Sin cocinar mucho', icon: '🧀',
+    days: 'Al momento (8 min)', perDay: '120g panela + 2 nopales + ¼ aguacate + 1 tortilla',
+    storage: 'El queso panela dura toda la semana en refri; ideal para noches cansadas.',
+    img: 'https://images.unsplash.com/photo-1505576399279-565b52d4ac71?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['panela', 'verduras_vapor', 'aguacate', 'tortillas'],
+    ing: ['120 g queso panela bajo en sodio', '2 nopales medianos asados', '¼ aguacate y orégano seco', '1 tortilla de maíz'],
+    steps: ['Asa el panela y los nopales en comal caliente hasta dorar.', 'Espolvorea orégano y sirve con aguacate y salsa verde sin sal.']
+  },
+  {
+    id: 'r14', cat: 'Cena', title: 'Tacos de Lechuga con Pollo a la Plancha',
+    time: '12 min', kcal: 290, prot: 34, fibra: 5, tag: 'Cero carbohidrato', icon: '🌮',
+    days: 'Usa pollo de tu Batch', perDay: '150g pollo + 4 hojas lechuga + ¼ aguacate',
+    storage: 'Puedes usar el mismo pollo cocido de tu preparación semanal para armarlos en 3 minutos.',
+    img: 'https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['pollo', 'verduras_vapor', 'aguacate', 'basicos_sabor'],
+    ing: ['150 g pechuga de pollo a la plancha o deshebrada', '4 hojas grandes de lechuga orejona', '¼ aguacate, cilantro y limón', 'Salsa roja casera sin sal'],
+    steps: ['Calienta o sella el pollo con comino y pimienta.', 'Sirve dentro de las hojas de lechuga con aguacate y salsa sin sal.']
+  },
+  {
+    id: 'r15', cat: 'Cena', title: 'Omelette de Champiñones y Espinaca',
+    time: '12 min', kcal: 320, prot: 26, fibra: 4, tag: 'Alta proteína', icon: '🍄',
+    days: 'Al momento (12 min)', perDay: '1 omelette grande (2 huevos + 2 claras + panela)',
+    storage: 'Guarda los champiñones ya fileteados en bolsa de papel en el refri (duran 4 días sin hacerse feos).',
+    img: 'https://images.unsplash.com/photo-1565299543923-37dd37887442?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['huevo', 'espinaca_champi', 'panela'],
+    ing: ['2 huevos + 2 claras', '1 taza champiñones fileteados', '½ taza espinaca y 40 g queso panela rallado', 'Pimienta y orégano'],
+    steps: ['Saltea champiñones y espinaca 3 min y retira.', 'Cocina el huevo extendido, rellena con verduras y panela, dobla y sirve.']
+  },
+
+  // --- SALSAS ---
+  {
+    id: 'r16', cat: 'Salsas', title: 'Salsa Verde Casera Sin Sal (Para 5 Días)',
+    time: '12 min', kcal: 25, prot: 1, fibra: 2, tag: 'Frasco 5 días', icon: '🌶️',
+    days: 'Rinde 5 días', perDay: '2 a 3 cucharadas por comida',
+    storage: 'En frasco de vidrio cerrado dura 5 a 6 días en refrigeración.',
+    img: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['jitomate_tomate', 'basicos_sabor', 'especias'],
+    ing: ['8 tomates verdes', '2 dientes de ajo y trozo de cebolla', 'Cilantro fresco al gusto', 'Jugo de 1 limón y pizca de comino'],
+    steps: ['Hierve los tomates 6 min sin que se revienten.', 'Licúa con ajo, cebolla, cilantro, comino y limón (el ácido sustituye la sal).']
+  },
+  {
+    id: 'r17', cat: 'Salsas', title: 'Salsa Roja Asada de Comal Sin Sal (5 Días)',
+    time: '15 min', kcal: 30, prot: 1, fibra: 2, tag: 'Frasco 5 días', icon: '🍅',
+    days: 'Rinde 5 días', perDay: '2 a 3 cucharadas por comida',
+    storage: 'Dura 5 días en frasco de vidrio en el refrigerador.',
+    img: 'https://images.unsplash.com/photo-1563865436874-9aef32095fad?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['jitomate_tomate', 'basicos_sabor', 'especias'],
+    ing: ['5 jitomates maduros', '2 ajos con cáscara y ¼ cebolla', 'Orégano, pimienta y jugo de ½ limón'],
+    steps: ['Asa los jitomates, cebolla y ajos en comal.', 'Pela los ajos y licúa en pulsos cortos con orégano, pimienta y limón.']
+  },
+  {
+    id: 'r18', cat: 'Salsas', title: 'Mezcla de Especias "Cero Sal" (Todo el Mes)',
+    time: '3 min', kcal: 0, prot: 0, fibra: 0, tag: 'Rinde 1 mes', icon: '🧂',
+    days: 'Rinde 30 días', perDay: 'Al gusto en pollo, huevo y verduras',
+    storage: 'Mantén en un frasco de vidrio seco lejos de la estufa.',
+    img: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=700&q=80',
+    shopIds: ['especias'],
+    ing: ['2 cdas ajo en polvo (revisar que NO sea sal de ajo)', '2 cdas cebolla en polvo', '1 cda paprika dulce, 1 cda orégano, 1 cdita comino y 1 cdita pimienta'],
+    steps: ['Mezcla todo en un frasco seco y úsalo diario en tus preparaciones.']
+  }
 ];
 
 export const SEMAFORO = [

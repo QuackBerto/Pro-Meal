@@ -1,13 +1,13 @@
 export function renderLineChart(containerId, points, options = {}) {
   const el = document.getElementById(containerId);
   if (!el) return;
-  const color = options.color || '#0A84FF';
+  const color = options.color || '#0EA5E9';
   const unit = options.unit || '';
   const emptyMsg = options.emptyMsg || 'Registra al menos 2 mediciones para ver tu evolución.';
   const isLight = document.documentElement.getAttribute('data-theme') === 'light';
   const labelColor = isLight ? '#0F172A' : '#F1F5F9';
   const axisColor = isLight ? '#64748B' : '#94A3B8';
-  const dotBg = isLight ? '#FFFFFF' : '#0B1120';
+  const dotBg = isLight ? '#FFFFFF' : '#070B14';
 
   if (!points || points.length < 2) {
     el.innerHTML = `<div class="h-40 flex items-center justify-center text-sm text-muted text-center px-4">${emptyMsg}</div>`;
@@ -42,7 +42,7 @@ export function renderLineChart(containerId, points, options = {}) {
     <svg viewBox="0 0 ${w} ${h}" class="w-full h-40 overflow-visible">
       <defs>
         <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${color}" stop-opacity="0.28" />
+          <stop offset="0%" stop-color="${color}" stop-opacity="0.32" />
           <stop offset="100%" stop-color="${color}" stop-opacity="0.0" />
         </linearGradient>
       </defs>

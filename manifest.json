@@ -3,8 +3,8 @@
   "short_name": "NutriPlan",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0B1120",
-  "theme_color": "#0B1120",
+  "background_color": "#070B14",
+  "theme_color": "#070B14",
   "orientation": "any",
   "icons": [
     {

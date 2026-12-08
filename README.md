@@ -1,12 +1,9 @@
-# NutriPlan Pro v6 (PC + Móvil Real, Modo Oscuro/Claro, Guía de Rescate y Reporte Médico)
+# NutriPlan Pro v7 (Selector de Recetas en Comidas + Recetario Batch 4-5 días con Fotos + UI Vibrante)
 
-## Novedades v6
-1. **Diseño Adaptativo Real (PC vs. Móvil):**
-   - **En Computadora:** Menú lateral fijo a la izquierda (**Sidebar**) y paneles en 2 y 3 columnas (Recetas, Semáforo, Progreso y Súper) aprovechando todo el monitor.
-   - **En iPhone y Android:** Interfaz limpia de una sola columna con barra inferior fija, botones claros y márgenes seguros para *Notch*, *Dynamic Island* y barra de gestos.
-2. **Modo Oscuro / Claro y Tamaño de Letra por Perfil:**
-   - Botón rápido arriba a la derecha (`☀️ Claro / 🌙 Oscuro`) y opción de **Letra Grande** en ⚙️ Perfil, guardado de forma independiente para cada uno de los 2 usuarios.
-3. **Guía Rápida de Rescate (`🆘 Hambre, Inflamación o Estreñimiento`):**
-   - Acceso directo en *Hoy* (y en el menú lateral de PC) con soluciones inmediatas y seguras.
-4. **Hoja de Resumen para el Doctor (`🖨️ Imprimir / PDF`):**
-   - Genera un reporte clínico limpio con peso actual, cambio vs. inicio, promedio de agua/inflamación/tránsito y tabla de estudios de laboratorio, listo para imprimir desde PC o guardar como PDF.
+## Novedades v7
+1. **Elegir recetas directo al registrar comida:** Al tocar `+ Registrar comida` en *Hoy*, ahora puedes elegir directamente cualquier receta de tu recetario (con buscador y foto) o cambiar a la pestaña `✏️ Escribir / IA`.
+2. **Recetario enfocado en Batch Cooking (4 a 5 días) con fotos reales:**
+   - Todas las recetas ahora muestran fotografía real del platillo (con respaldo visual si estás sin internet).
+   - Al tocar una receta se abre una ficha detallada con **para cuántos días rinde**, **porción exacta por día**, **cómo conservarla y recalentarla**, e ingredientes escalados para toda la tanda.
+3. **Interfaz más profesional y menos plana:**
+   - Iluminación ambiental de fondo, tarjetas *glass* con bisel superior, botones con degradados vibrantes, animaciones de elevación (*hover*) y barra flotante en móvil.

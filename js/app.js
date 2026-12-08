@@ -7,7 +7,7 @@ function loadDefaultShopping() {
 
 const state = {
   gasUrl: localStorage.getItem('nutri_gas_url') || DEFAULT_GAS_URL,
-  users: JSON.parse(localStorage.getItem('nutri_users_v6') || 'null') || DEFAULT_USERS,
+  users: JSON.parse(localStorage.getItem('nutri_users_v7') || 'null') || DEFAULT_USERS,
   currentUserId: null,
   selectedLoginUserId: null,
   pinBuffer: '',
@@ -19,19 +19,22 @@ const state = {
   customRecipes: JSON.parse(localStorage.getItem('nutri_custom_recipes') || '[]'),
   labs: [],
   superBudget: Number(localStorage.getItem('nutri_super_budget')) || 950,
-  shoppingItems: JSON.parse(localStorage.getItem('nutri_shopping_v6') || 'null') || loadDefaultShopping(),
+  shoppingItems: JSON.parse(localStorage.getItem('nutri_shopping_v7') || 'null') || loadDefaultShopping(),
   selectedMenuIds: JSON.parse(localStorage.getItem('nutri_menu_ids') || '["r1","r6","r12","r16"]'),
   recipeCat: 'Todo',
   semaforoCat: 'ROJO',
   scanMode: 'label',
   activeChart: 'peso',
   rescueTab: 'hambre',
+  mealModalTab: 'recipe', // Por defecto permite elegir del recetario o escribir
   pendingAiRecipe: null,
-  renderedRecipes: []
+  renderedRecipes: [],
+  activeRecipeDetail: null
 };
 
 function uKey(suffix) { return `nutri_${state.currentUserId}_${suffix}`; }
 function getCurrentUser() { return state.users.find(u => u.id === state.currentUserId) || state.users[0]; }
+function getAllRecipes() { return [...state.customRecipes, ...RECIPES]; }
 
 // --- TEMA OSCURO/CLARO Y TAMAÑO DE LETRA ---
 function applyAppearance(theme, fontSize) {
@@ -40,7 +43,7 @@ function applyAppearance(theme, fontSize) {
   document.documentElement.setAttribute('data-theme', t);
   document.documentElement.setAttribute('data-font', f);
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', t === 'light' ? '#F3F6FA' : '#0B1120');
+  if (metaTheme) metaTheme.setAttribute('content', t === 'light' ? '#F0F5FB' : '#070B14');
 
   const btn = document.getElementById('quickThemeBtn');
   if (btn) btn.textContent = t === 'dark' ? '☀️ Claro' : '🌙 Oscuro';
@@ -50,7 +53,7 @@ function applyAppearance(theme, fontSize) {
 function toggleQuickTheme() {
   const u = getCurrentUser();
   u.theme = (u.theme || 'dark') === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('nutri_users_v6', JSON.stringify(state.users));
+  localStorage.setItem('nutri_users_v7', JSON.stringify(state.users));
   applyAppearance(u.theme, u.fontSize);
 }
 
@@ -66,8 +69,8 @@ function toast(msg) {
 // --- PANTALLA DE PERFILES + PIN ---
 function renderUserSelect() {
   document.getElementById('userCards').innerHTML = state.users.map((u, idx) => `
-    <button onclick="window.app.selectLoginUser('${u.id}')" class="pressable card p-6 flex flex-col items-center gap-3 text-center">
-      <div class="w-16 h-16 rounded-full bg-gradient-to-br ${idx === 0 ? 'from-sky-500 to-blue-600' : 'from-emerald-500 to-teal-600'} shadow-lg flex items-center justify-center text-2xl font-bold text-white">
+    <button onclick="window.app.selectLoginUser('${u.id}')" class="pressable card card-hover p-6 flex flex-col items-center gap-3 text-center">
+      <div class="w-16 h-16 rounded-2xl bg-gradient-to-br ${idx === 0 ? 'from-sky-400 to-blue-600' : 'from-emerald-400 to-teal-600'} shadow-lg flex items-center justify-center text-2xl font-extrabold text-white">
         ${u.name.charAt(0).toUpperCase()}
       </div>
       <div>
@@ -105,7 +108,7 @@ function backspacePin() { state.pinBuffer = state.pinBuffer.slice(0, -1); update
 
 function updatePinDots() {
   document.querySelectorAll('#pinDots span').forEach((d, i) => {
-    d.className = `w-4 h-4 rounded-full transition-all duration-150 ${i < state.pinBuffer.length ? 'bg-sky-500 scale-110' : 'bg-slate-400/30'}`;
+    d.className = `w-4 h-4 rounded-full transition-all duration-150 ${i < state.pinBuffer.length ? 'bg-sky-400 scale-110 shadow-[0_0_12px_#38BDF8]' : 'bg-slate-400/30'}`;
   });
 }
 
@@ -187,23 +190,19 @@ function switchSubTab(sub) {
   ['super', 'peso', 'labs'].forEach(id => {
     document.getElementById('sub-' + id).classList.toggle('hidden', id !== sub);
     const btn = document.getElementById('subBtn-' + id);
-    btn.className = `pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold ${id === sub ? 'bg-[#0A84FF] text-white shadow-sm' : 'text-muted'}`;
+    btn.className = `pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold ${id === sub ? 'btn-primary' : 'text-muted'}`;
   });
   if (sub === 'peso') renderCharts();
 }
 
-// --- BOTÓN DE RESCATE (#4: TENGO HAMBRE / INFLAMACIÓN / ESTREÑIMIENTO) ---
+// --- BOTÓN DE RESCATE ---
 function openRescueModal(initialTab) {
   state.rescueTab = initialTab || 'hambre';
   renderRescueContent();
   document.getElementById('rescueModal').classList.remove('hidden');
 }
 function closeRescueModal() { document.getElementById('rescueModal').classList.add('hidden'); }
-
-function setRescueTab(tab) {
-  state.rescueTab = tab;
-  renderRescueContent();
-}
+function setRescueTab(tab) { state.rescueTab = tab; renderRescueContent(); }
 
 function renderRescueContent() {
   const tabs = [
@@ -212,7 +211,7 @@ function renderRescueContent() {
     { id: 'estrenimiento', label: 'Estreñimiento' }
   ];
   document.getElementById('rescueTabs').innerHTML = tabs.map(t => `
-    <button onclick="window.app.setRescueTab('${t.id}')" class="pressable flex-1 py-2 px-2 rounded-xl text-xs font-bold ${state.rescueTab === t.id ? 'bg-[#0A84FF] text-white' : 'card-soft text-muted'}">${t.label}</button>
+    <button onclick="window.app.setRescueTab('${t.id}')" class="pressable flex-1 py-2 px-2 rounded-xl text-xs font-bold ${state.rescueTab === t.id ? 'btn-primary' : 'card-soft text-muted'}">${t.label}</button>
   `).join('');
 
   const g = RESCUE_GUIDES[state.rescueTab];
@@ -221,99 +220,92 @@ function renderRescueContent() {
       <strong>Consejo rápido:</strong> ${g.tip}
     </div>
     <div class="space-y-2.5">
-      ${g.items.map(i => `
-        <div class="card-soft p-3.5">
-          <div class="text-sm font-bold text-main">${i.name}</div>
-          <div class="text-xs text-muted mt-0.5">${i.desc}</div>
-        </div>
-      `).join('')}
-    </div>
-  `;
+      ${g.items.map(i => `<div class="card-soft p-3.5"><div class="text-sm font-bold text-main">${i.name}</div><div class="text-xs text-muted mt-0.5">${i.desc}</div></div>`).join('')}
+    </div>`;
 }
 
-// --- HOJA DE RESUMEN PARA EL DOCTOR (#5: IMPRIMIR / PDF) ---
+// --- REPORTE PARA EL DOCTOR ---
 function printDoctorReport() {
   const u = getCurrentUser();
   const today = new Date().toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' });
   const latestWeight = state.progreso.length ? state.progreso[0].peso : u.startWeight;
   const diffWeight = (latestWeight - u.startWeight).toFixed(1);
-
   const hist = state.diarioHist.slice(-14);
   const avgWater = hist.length ? (hist.reduce((a, d) => a + (d.agua || 0), 0) / hist.length / 1000).toFixed(2) : 'Sin datos';
   const infDays = hist.filter(d => d.inflamacion > 0);
   const avgInf = infDays.length ? (infDays.reduce((a, d) => a + d.inflamacion, 0) / infDays.length).toFixed(1) + ' / 5' : 'Sin datos';
   const transitOkPct = hist.length ? Math.round((hist.filter(d => d.transitoOk).length / hist.length) * 100) + '%' : 'Sin datos';
 
-  const weightRows = state.progreso.slice(0, 12).map(p => `
-    <tr><td>${p.fecha}</td><td><strong>${p.peso} kg</strong></td><td>${p.cintura ? p.cintura + ' cm' : '—'}</td><td>${p.notas || '—'}</td></tr>
-  `).join('') || '<tr><td colspan="4">Sin registros de peso aún.</td></tr>';
-
-  const labRows = state.labs.slice(0, 5).map(l => `
-    <tr>
-      <td>${l.fecha}</td>
-      <td>${l.glucosa ?? '—'}</td>
-      <td>${l.trigliceridos ?? '—'}</td>
-      <td>${l.colesterol ?? '—'}</td>
-      <td>${l.alt ?? '—'}</td>
-      <td>${l.ast ?? '—'}</td>
-      <td>${l.hba1c ?? '—'}</td>
-    </tr>
-  `).join('') || '<tr><td colspan="7">Sin estudios de laboratorio registrados aún.</td></tr>';
+  const weightRows = state.progreso.slice(0, 12).map(p => `<tr><td>${p.fecha}</td><td><strong>${p.peso} kg</strong></td><td>${p.cintura ? p.cintura + ' cm' : '—'}</td><td>${p.notas || '—'}</td></tr>`).join('') || '<tr><td colspan="4">Sin registros aún.</td></tr>';
+  const labRows = state.labs.slice(0, 5).map(l => `<tr><td>${l.fecha}</td><td>${l.glucosa ?? '—'}</td><td>${l.trigliceridos ?? '—'}</td><td>${l.colesterol ?? '—'}</td><td>${l.alt ?? '—'}</td><td>${l.ast ?? '—'}</td><td>${l.hba1c ?? '—'}</td></tr>`).join('') || '<tr><td colspan="7">Sin estudios registrados.</td></tr>';
 
   document.getElementById('doctorPrintView').innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #0F172A; padding-bottom:10px; margin-bottom:16px;">
-      <div>
-        <div style="font-size:11px; text-transform:uppercase; letter-spacing:1.5px; color:#0066CC; font-weight:700;">NutriPlan Pro · Resumen Clínico</div>
-        <h1 style="margin:4px 0 0 0; font-size:22px;">Reporte de Seguimiento para Consulta Médica</h1>
-      </div>
-      <div style="text-align:right; font-size:12px; color:#475569;">
-        <div><strong>Paciente:</strong> ${u.name}</div>
-        <div><strong>Fecha:</strong> ${today}</div>
-      </div>
+      <div><div style="font-size:11px; text-transform:uppercase; letter-spacing:1.5px; color:#0284C7; font-weight:700;">NutriPlan Pro · Resumen Clínico</div><h1 style="margin:4px 0 0 0; font-size:22px;">Reporte para Consulta Médica</h1></div>
+      <div style="text-align:right; font-size:12px; color:#475569;"><div><strong>Paciente:</strong> ${u.name}</div><div><strong>Fecha:</strong> ${today}</div></div>
     </div>
-
     <div class="print-card" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px;">
       <div><div style="font-size:10px; color:#64748B;">PESO ACTUAL</div><div style="font-size:18px; font-weight:700;">${latestWeight} kg</div></div>
-      <div><div style="font-size:10px; color:#64748B;">CAMBIO VS INICIO</div><div style="font-size:18px; font-weight:700;">${diffWeight > 0 ? '+' : ''}${diffWeight} kg</div></div>
-      <div><div style="font-size:10px; color:#64748B;">META DE PESO</div><div style="font-size:18px; font-weight:700;">${u.goalWeight} kg</div></div>
+      <div><div style="font-size:10px; color:#64748B;">CAMBIO</div><div style="font-size:18px; font-weight:700;">${diffWeight > 0 ? '+' : ''}${diffWeight} kg</div></div>
+      <div><div style="font-size:10px; color:#64748B;">META PESO</div><div style="font-size:18px; font-weight:700;">${u.goalWeight} kg</div></div>
       <div><div style="font-size:10px; color:#64748B;">META CALORÍAS</div><div style="font-size:18px; font-weight:700;">${u.kcalGoal} kcal</div></div>
     </div>
-
     <div class="print-card">
-      <h2 style="margin:0 0 8px 0; font-size:14px;">Promedio Digestivo y Hábitos (Últimos ${hist.length || 0} días registrados)</h2>
+      <h2 style="margin:0 0 8px 0; font-size:14px;">Promedio Digestivo y Hábitos (Últimos ${hist.length || 0} días)</h2>
       <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; font-size:13px;">
-        <div><strong>Agua diaria promedio:</strong> ${avgWater} L</div>
-        <div><strong>Inflamación promedio:</strong> ${avgInf}</div>
-        <div><strong>Días con tránsito regular:</strong> ${transitOkPct}</div>
+        <div><strong>Agua promedio:</strong> ${avgWater} L</div><div><strong>Inflamación promedio:</strong> ${avgInf}</div><div><strong>Tránsito regular:</strong> ${transitOkPct}</div>
       </div>
     </div>
-
-    <div class="print-card">
-      <h2 style="margin:0 0 6px 0; font-size:14px;">Historial de Peso y Cintura</h2>
-      <table class="print-table">
-        <thead><tr><th>Fecha</th><th>Peso</th><th>Cintura</th><th>Notas</th></tr></thead>
-        <tbody>${weightRows}</tbody>
-      </table>
-    </div>
-
-    <div class="print-card">
-      <h2 style="margin:0 0 6px 0; font-size:14px;">Estudios de Laboratorio</h2>
-      <table class="print-table">
-        <thead><tr><th>Fecha</th><th>Glucosa</th><th>Triglicéridos</th><th>Colesterol</th><th>ALT (Hígado)</th><th>AST (Hígado)</th><th>HbA1c %</th></tr></thead>
-        <tbody>${labRows}</tbody>
-      </table>
-    </div>
-  `;
-
+    <div class="print-card"><h2 style="margin:0 0 6px 0; font-size:14px;">Historial de Peso y Cintura</h2><table class="print-table"><thead><tr><th>Fecha</th><th>Peso</th><th>Cintura</th><th>Notas</th></tr></thead><tbody>${weightRows}</tbody></table></div>
+    <div class="print-card"><h2 style="margin:0 0 6px 0; font-size:14px;">Estudios de Laboratorio</h2><table class="print-table"><thead><tr><th>Fecha</th><th>Glucosa</th><th>Triglicéridos</th><th>Colesterol</th><th>ALT</th><th>AST</th><th>HbA1c %</th></tr></thead><tbody>${labRows}</tbody></table></div>`;
   window.print();
 }
 
-// --- CONTADOR DE CALORÍAS + COMIDAS ---
-function openMealSheet() {
+// --- MODAL REGISTRAR COMIDA (ELEGIR DEL RECETARIO O ESCRIBIR/IA) ---
+function openMealSheet(defaultTab) {
+  state.mealModalTab = defaultTab || 'recipe';
   document.getElementById('mealSheet').classList.remove('hidden');
-  setTimeout(() => document.getElementById('mealNameInput').focus(), 180);
+  switchMealModalTab(state.mealModalTab);
 }
 function closeMealSheet() { document.getElementById('mealSheet').classList.add('hidden'); }
+
+function switchMealModalTab(tab) {
+  state.mealModalTab = tab;
+  const isRecipe = tab === 'recipe';
+  document.getElementById('mealTabRecipePanel').classList.toggle('hidden', !isRecipe);
+  document.getElementById('mealTabManualPanel').classList.toggle('hidden', isRecipe);
+  document.getElementById('mealTabBtn-recipe').className = `pressable flex-1 py-2.5 rounded-xl text-xs font-bold ${isRecipe ? 'btn-primary' : 'text-muted'}`;
+  document.getElementById('mealTabBtn-manual').className = `pressable flex-1 py-2.5 rounded-xl text-xs font-bold ${!isRecipe ? 'btn-primary' : 'text-muted'}`;
+  if (isRecipe) renderMealRecipePicker();
+}
+
+function renderMealRecipePicker() {
+  const q = (document.getElementById('mealRecipeSearch').value || '').toLowerCase();
+  const list = getAllRecipes().filter(r => r.kcal > 0 && (!q || r.title.toLowerCase().includes(q) || r.cat.toLowerCase().includes(q)));
+  const el = document.getElementById('mealRecipePickerList');
+  if (!list.length) {
+    el.innerHTML = '<p class="text-xs text-muted text-center py-6">No se encontraron recetas con ese nombre.</p>';
+    return;
+  }
+  el.innerHTML = list.map((r, i) => `
+    <div class="card-soft p-2.5 flex items-center gap-3">
+      <div class="w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-slate-800 flex items-center justify-center">
+        ${r.img ? `<img src="${r.img}" alt="${r.title}" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : `<span class="text-xl">${r.icon || '🍲'}</span>`}
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="text-xs font-bold text-main truncate">${r.title}</div>
+        <div class="text-[11px] text-muted">${r.cat} · <strong class="text-sky-400">${r.kcal} cal</strong> · ${r.prot}g prot</div>
+      </div>
+      <button onclick="window.app.pickRecipeForMeal('${r.title.replace(/'/g, "\\'")}','${r.cat}',${r.kcal},${r.prot})" class="pressable px-3 py-2 rounded-xl btn-primary text-xs font-bold shrink-0">+ Agregar</button>
+    </div>
+  `).join('');
+}
+
+async function pickRecipeForMeal(title, cat, kcal, prot) {
+  await pushMealLog({ momento: cat === 'Salsas' ? 'Comida' : cat, alimento: title, kcal: Number(kcal) || 0, prot: Number(prot) || 0 });
+  closeMealSheet();
+  toast(`Agregado: ${title} (+${kcal} cal) ✓`);
+}
 
 function renderMeals() {
   const u = getCurrentUser();
@@ -330,16 +322,16 @@ function renderMeals() {
   const statusEl = document.getElementById('kcalStatusPill');
   if (remaining >= 200) {
     ring.setAttribute('stroke', '#10B981');
-    statusEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500';
-    statusEl.textContent = `Te quedan ${remaining} calorías`;
+    statusEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25';
+    statusEl.textContent = `Te quedan ${remaining} cal`;
   } else if (remaining >= 0) {
     ring.setAttribute('stroke', '#F59E0B');
-    statusEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-500';
-    statusEl.textContent = `Casi en el límite (${remaining})`;
+    statusEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/25';
+    statusEl.textContent = `Casi al límite (${remaining})`;
   } else {
-    ring.setAttribute('stroke', '#EF4444');
-    statusEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-500';
-    statusEl.textContent = `Te pasaste por ${Math.abs(remaining)}`;
+    ring.setAttribute('stroke', '#F43F5E');
+    statusEl.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400 border border-rose-500/25';
+    statusEl.textContent = `Excedido +${Math.abs(remaining)}`;
   }
 
   document.getElementById('kcalConsumed').textContent = totalKcal;
@@ -349,7 +341,7 @@ function renderMeals() {
 
   const list = document.getElementById('mealsTodayList');
   if (!state.mealsToday.length) {
-    list.innerHTML = `<div class="text-center py-6 text-xs text-muted">Aún no registras comidas hoy. Toca <strong>+ Registrar comida</strong> para empezar.</div>`;
+    list.innerHTML = `<div class="text-center py-6 text-xs text-muted">Aún no registras comidas hoy. Toca <strong>+ Registrar comida</strong> para elegir del recetario o escribir.</div>`;
     return;
   }
 
@@ -357,7 +349,7 @@ function renderMeals() {
     <div class="card-soft p-3.5 flex items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="text-sm font-semibold text-main truncate">${m.alimento}</div>
-        <div class="text-xs text-muted mt-0.5">${m.momento} · ${m.hora || ''} · Proteína: ${m.prot} g</div>
+        <div class="text-xs text-muted mt-0.5">${m.momento} · ${m.hora || ''} · <span class="text-emerald-400 font-medium">${m.prot}g prot</span></div>
       </div>
       <div class="flex items-center gap-2.5 shrink-0">
         <span class="text-sm font-bold text-main tabular-nums">${m.kcal} <span class="text-[11px] font-normal text-muted">cal</span></span>
@@ -374,12 +366,10 @@ async function estimateMealWithAI() {
   if (!state.gasUrl) return toast('Falta configurar el enlace /exec');
 
   const btn = document.getElementById('aiEstBtn');
-  btn.textContent = 'Calculando...';
-  btn.disabled = true;
+  btn.textContent = 'Calculando...'; btn.disabled = true;
   try {
     const res = await fetch(state.gasUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'estimateMealText', userId: state.currentUserId, text })
     });
     const data = await res.json();
@@ -387,7 +377,7 @@ async function estimateMealWithAI() {
       input.value = data.est.alimento || text;
       document.getElementById('mealKcalInput').value = data.est.kcal || 0;
       document.getElementById('mealProtInput').value = data.est.prot || 0;
-      toast(`Calculado: ${data.est.kcal} calorías · ${data.est.prot}g proteína`);
+      toast(`IA: ${data.est.kcal} cal · ${data.est.prot}g prot`);
     } else toast('No se pudo calcular');
   } catch { toast('Error de conexión'); }
   finally { btn.textContent = '✨ Calcular Calorías con IA'; btn.disabled = false; }
@@ -399,21 +389,12 @@ async function addMealManual() {
   const prot = Number(document.getElementById('mealProtInput').value) || 0;
   const momento = document.getElementById('mealMomentoInput').value;
   if (!alimento || !kcal) return toast('Escribe el alimento y sus calorías');
-
   await pushMealLog({ momento, alimento, kcal, prot });
   document.getElementById('mealNameInput').value = '';
   document.getElementById('mealKcalInput').value = '';
   document.getElementById('mealProtInput').value = '';
   closeMealSheet();
   toast(`+${kcal} calorías registradas ✓`);
-}
-
-async function quickLogRecipeByIdx(idx, ev) {
-  ev.stopPropagation();
-  const r = state.renderedRecipes[idx];
-  if (!r) return;
-  await pushMealLog({ momento: r.cat, alimento: r.title, kcal: Number(r.kcal) || 0, prot: Number(r.prot) || 0 });
-  toast(`Agregado a Hoy (+${r.kcal} calorías) ✓`);
 }
 
 async function pushMealLog(m) {
@@ -450,24 +431,24 @@ function renderHoy() {
   document.getElementById('habitsList').innerHTML = HABITS.map(h => {
     const done = state.hoy[h.key];
     return `
-      <button onclick="window.app.toggleHabit('${h.key}')" class="pressable w-full p-3.5 rounded-2xl flex items-center justify-between text-left border transition ${done ? 'bg-emerald-500/12 border-emerald-500/35' : 'card-soft'}">
+      <button onclick="window.app.toggleHabit('${h.key}')" class="pressable w-full p-3.5 rounded-2xl flex items-center justify-between text-left border transition ${done ? 'bg-emerald-500/15 border-emerald-500/35' : 'card-soft'}">
         <div class="flex items-center gap-3">
           <span class="text-xl">${h.icon}</span>
           <div>
-            <div class="text-sm font-semibold ${done ? 'text-emerald-500 line-through' : 'text-main'}">${h.label}</div>
+            <div class="text-sm font-semibold ${done ? 'text-emerald-400 line-through' : 'text-main'}">${h.label}</div>
             <div class="text-xs text-muted">${h.sub}</div>
           </div>
         </div>
-        <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${done ? 'bg-emerald-500 text-white' : 'border-2 border-slate-400/50'}">${done ? '✓' : ''}</div>
+        <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${done ? 'bg-emerald-500 text-white' : 'border-2 border-slate-400/40'}">${done ? '✓' : ''}</div>
       </button>`;
   }).join('');
 
   document.getElementById('inflamacionButtons').innerHTML = [1, 2, 3, 4, 5].map(n => `
-    <button onclick="window.app.setInflamacion(${n})" class="pressable flex-1 py-2.5 rounded-xl text-sm font-bold border transition ${state.hoy.inflamacion === n ? 'bg-[#0A84FF] border-sky-400 text-white' : 'card-soft text-muted'}">${n}</button>
+    <button onclick="window.app.setInflamacion(${n})" class="pressable flex-1 py-2.5 rounded-xl text-sm font-bold border transition ${state.hoy.inflamacion === n ? 'btn-primary border-sky-400' : 'card-soft text-muted'}">${n}</button>
   `).join('');
 
   const transitoBtn = document.getElementById('transitoBtn');
-  transitoBtn.className = `pressable w-full py-3 rounded-xl text-xs sm:text-sm font-bold border transition ${state.hoy.transitoOk ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-500' : 'card-soft text-main'}`;
+  transitoBtn.className = `pressable w-full py-3 rounded-xl text-xs sm:text-sm font-bold border transition ${state.hoy.transitoOk ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400' : 'card-soft text-main'}`;
   transitoBtn.textContent = state.hoy.transitoOk ? 'Tránsito intestinal hoy: Regular ✓' : 'Marcar tránsito intestinal regular hoy';
 }
 
@@ -484,7 +465,6 @@ async function saveHoy() {
   state.diarioHist = state.diarioHist.slice(-14);
   localStorage.setItem(uKey('diario_hist'), JSON.stringify(state.diarioHist));
   renderHoy();
-
   if (!state.gasUrl) return;
   document.getElementById('syncBadge').textContent = 'Guardando...';
   try {
@@ -510,13 +490,10 @@ async function generateWeeklyReport() {
     if (data.status !== 'ok') throw new Error(data.message);
     const r = data.report;
     box.innerHTML = `
-      <div class="flex justify-between items-center">
-        <span class="text-xs font-bold uppercase tracking-wider text-sky-500">Consulta Semanal IA</span>
-        <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 text-xs font-bold">${r.calificacion}</span>
-      </div>
+      <div class="flex justify-between items-center"><span class="text-xs font-bold uppercase tracking-wider text-sky-400">Consulta Semanal IA</span><span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold">${r.calificacion}</span></div>
       <p class="text-sm text-main leading-relaxed">${r.resumen}</p>
-      <div class="space-y-1"><p class="text-xs font-bold text-amber-500">Patrones detectados:</p><ul class="list-disc pl-5 text-xs text-muted space-y-1">${(r.hallazgos || []).map(x => `<li>${x}</li>`).join('')}</ul></div>
-      <div class="space-y-1"><p class="text-xs font-bold text-emerald-500">Plan próxima semana:</p><ul class="list-disc pl-5 text-xs text-main space-y-1">${(r.planProximaSemana || []).map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+      <div class="space-y-1"><p class="text-xs font-bold text-amber-400">Patrones detectados:</p><ul class="list-disc pl-5 text-xs text-muted space-y-1">${(r.hallazgos || []).map(x => `<li>${x}</li>`).join('')}</ul></div>
+      <div class="space-y-1"><p class="text-xs font-bold text-emerald-400">Plan próxima semana:</p><ul class="list-disc pl-5 text-xs text-main space-y-1">${(r.planProximaSemana || []).map(x => `<li>${x}</li>`).join('')}</ul></div>`;
     box.classList.remove('hidden');
   } catch { toast('Error generando reporte'); }
   finally { btn.textContent = '🩺 Generar Consulta Semanal con IA'; btn.disabled = false; }
@@ -532,7 +509,7 @@ function setScanMode(mode) {
   };
   document.getElementById('scanModeHint').textContent = hints[mode];
   ['label', 'meal', 'menu'].forEach(m => {
-    document.getElementById('scanMode-' + m).className = `pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold ${m === mode ? 'bg-[#0A84FF] text-white' : 'text-muted'}`;
+    document.getElementById('scanMode-' + m).className = `pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold ${m === mode ? 'btn-primary' : 'text-muted'}`;
   });
 }
 
@@ -578,20 +555,17 @@ async function analyzeWithGemini(base64) {
     if (data.status !== 'ok') return toast('Error: ' + (data.message || 'No se pudo analizar'));
     const r = data.result;
     const colors = {
-      VERDE: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/35',
-      AMARILLO: 'bg-amber-500/15 text-amber-500 border-amber-500/35',
-      ROJO: 'bg-rose-500/15 text-rose-500 border-rose-500/35'
+      VERDE: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35',
+      AMARILLO: 'bg-amber-500/15 text-amber-400 border-amber-500/35',
+      ROJO: 'bg-rose-500/15 text-rose-400 border-rose-500/35'
     };
     box.innerHTML = `
-      <div class="flex items-center justify-between gap-2">
-        <h3 class="font-bold text-base text-main">${r.producto}</h3>
-        <span class="px-3 py-1 rounded-full text-xs font-bold border ${colors[r.veredicto] || colors.AMARILLO}">${r.veredicto}</span>
-      </div>
+      <div class="flex items-center justify-between gap-2"><h3 class="font-bold text-base text-main">${r.producto}</h3><span class="px-3 py-1 rounded-full text-xs font-bold border ${colors[r.veredicto] || colors.AMARILLO}">${r.veredicto}</span></div>
       <p class="text-sm text-main leading-relaxed">${r.resumen}</p>
       ${r.alertas && r.alertas.length ? `<div class="flex flex-wrap gap-1.5">${r.alertas.map(a => `<span class="text-xs px-2.5 py-1 rounded-lg card-soft text-main">${a}</span>`).join('')}</div>` : ''}
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
         <div class="card-soft p-3"><span class="text-muted block mb-0.5">Recomendación</span><strong class="text-main">${r.porcion}</strong></div>
-        <div class="card-soft p-3"><span class="text-muted block mb-0.5">Mejor alternativa</span><strong class="text-sky-500">${r.sustituto}</strong></div>
+        <div class="card-soft p-3"><span class="text-muted block mb-0.5">Alternativa</span><strong class="text-sky-400">${r.sustituto}</strong></div>
       </div>`;
     box.classList.remove('hidden');
     state.escaneos.unshift({ fecha: 'Ahora', modo: state.scanMode, ...r });
@@ -602,31 +576,23 @@ async function analyzeWithGemini(base64) {
 
 function renderScanHistory() {
   const el = document.getElementById('scanHistoryList');
-  if (!state.escaneos.length) {
-    el.innerHTML = '<p class="text-xs text-muted text-center py-6">Aquí aparecerán tus productos y platillos escaneados.</p>';
-    return;
-  }
+  if (!state.escaneos.length) { el.innerHTML = '<p class="text-xs text-muted text-center py-6">Aquí aparecerán tus productos escaneados.</p>'; return; }
   el.innerHTML = state.escaneos.map(s => {
     const dot = s.veredicto === 'VERDE' ? 'bg-emerald-500' : s.veredicto === 'ROJO' ? 'bg-rose-500' : 'bg-amber-500';
-    return `<div class="card p-4 flex items-start gap-3">
-      <span class="w-3 h-3 rounded-full mt-1 shrink-0 ${dot}"></span>
-      <div class="flex-1 min-w-0">
-        <div class="flex justify-between gap-2"><span class="text-sm font-bold text-main truncate">${s.producto}</span><span class="text-xs text-muted shrink-0">${s.fecha}</span></div>
-        <p class="text-xs text-muted mt-1 leading-snug">${s.resumen}</p>
-      </div>
-    </div>`;
+    return `<div class="card p-4 flex items-start gap-3"><span class="w-3 h-3 rounded-full mt-1 shrink-0 ${dot}"></span><div class="flex-1 min-w-0"><div class="flex justify-between gap-2"><span class="text-sm font-bold text-main truncate">${s.producto}</span><span class="text-xs text-muted shrink-0">${s.fecha}</span></div><p class="text-xs text-muted mt-1 leading-snug">${s.resumen}</p></div></div>`;
   }).join('');
 }
 
-// --- RECETARIO + CHEF IA ---
+// --- RECETARIO VISUAL CON FOTOS + MODAL DE DETALLE (BATCH COOKING) ---
 function setRecipeCat(cat) { state.recipeCat = cat; renderRecipes(); }
 function toggleMenuRecipe(id, ev) {
-  ev.stopPropagation();
+  if (ev) ev.stopPropagation();
   const idx = state.selectedMenuIds.indexOf(id);
   if (idx >= 0) state.selectedMenuIds.splice(idx, 1);
   else state.selectedMenuIds.push(id);
   localStorage.setItem('nutri_menu_ids', JSON.stringify(state.selectedMenuIds));
   renderRecipes();
+  if (state.activeRecipeDetail && state.activeRecipeDetail.id === id) openRecipeDetailByIdx(state.renderedRecipes.findIndex(x => x.id === id));
 }
 
 function buildShoppingFromMenu() {
@@ -648,11 +614,11 @@ function buildShoppingFromMenu() {
 function renderRecipes() {
   const cats = ['Todo', 'Desayuno', 'Comida', 'Cena', 'Salsas'];
   document.getElementById('recipeFilters').innerHTML = cats.map(c => `
-    <button onclick="window.app.setRecipeCat('${c}')" class="pressable px-4 py-2 rounded-full text-xs sm:text-sm font-bold shrink-0 ${state.recipeCat === c ? 'bg-[#0A84FF] text-white' : 'card text-muted'}">${c}</button>
+    <button onclick="window.app.setRecipeCat('${c}')" class="pressable px-4 py-2 rounded-full text-xs sm:text-sm font-bold shrink-0 ${state.recipeCat === c ? 'btn-primary' : 'card text-muted'}">${c}</button>
   `).join('');
   document.getElementById('menuCountBadge').textContent = state.selectedMenuIds.length;
 
-  const all = [...state.customRecipes, ...RECIPES];
+  const all = getAllRecipes();
   const list = state.recipeCat === 'Todo' ? all : all.filter(r => r.cat === state.recipeCat);
   state.renderedRecipes = list;
 
@@ -660,31 +626,92 @@ function renderRecipes() {
     const theme = CATEGORY_THEME[r.cat] || CATEGORY_THEME.Comida;
     const inMenu = r.id && state.selectedMenuIds.includes(r.id);
     return `
-      <details class="card p-4 flex flex-col justify-between">
-        <summary class="list-none cursor-pointer space-y-3">
-          <div class="flex items-start justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <span class="w-12 h-12 rounded-2xl ${theme.bg} flex items-center justify-center text-2xl shrink-0">${r.icon || theme.icon}</span>
-              <div class="min-w-0">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-sky-500">${r.cat} · ${r.time}</span>
-                <h3 class="text-sm sm:text-base font-bold text-main leading-snug">${r.title}</h3>
-              </div>
+      <div onclick="window.app.openRecipeDetailByIdx(${idx})" class="card card-hover overflow-hidden cursor-pointer flex flex-col">
+        <div class="relative h-40 w-full bg-gradient-to-br ${theme.grad} overflow-hidden">
+          ${r.img ? `<img src="${r.img}" alt="${r.title}" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" onerror="this.style.display='none'" />` : ''}
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent"></div>
+          <div class="absolute top-3 left-3 flex gap-1.5">
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/60 backdrop-blur-md text-white">${r.days || r.tag}</span>
+          </div>
+          <div class="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300">${r.cat} · ${r.time}</span>
+              <h3 class="text-sm sm:text-base font-extrabold text-white leading-tight drop-shadow">${r.title}</h3>
             </div>
           </div>
-          <div class="flex items-center justify-between gap-2 pt-1">
-            <span class="text-xs text-muted font-medium">${r.kcal ? `${r.kcal} cal · ${r.prot}g proteína` : r.tag}</span>
-            <div class="flex gap-2">
-              ${r.kcal ? `<button onclick="window.app.quickLogRecipeByIdx(${idx}, event)" class="pressable px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-500/15 text-sky-500">+ Comí esto</button>` : ''}
-              ${r.id ? `<button onclick="window.app.toggleMenuRecipe('${r.id}', event)" class="pressable px-3 py-1.5 rounded-xl text-xs font-bold ${inMenu ? 'bg-emerald-500/15 text-emerald-500' : 'card-soft text-muted'}">${inMenu ? '✓ En súper' : '+ Súper'}</button>` : ''}
-            </div>
-          </div>
-        </summary>
-        <div class="mt-4 pt-4 border-t border-[var(--border)] space-y-3 text-sm">
-          <div><p class="font-bold text-main mb-1">Ingredientes:</p><ul class="list-disc pl-5 text-muted space-y-1 text-xs sm:text-sm">${(r.ing || []).map(x => `<li>${x}</li>`).join('')}</ul></div>
-          <div><p class="font-bold text-main mb-1">Preparación:</p><ol class="list-decimal pl-5 text-main space-y-1 text-xs sm:text-sm">${(r.steps || []).map(x => `<li>${x}</li>`).join('')}</ol></div>
         </div>
-      </details>`;
+        <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+          <div class="flex items-center justify-between text-xs text-muted">
+            <span><strong class="text-main">${r.kcal}</strong> cal · <strong class="text-emerald-400">${r.prot}g</strong> prot</span>
+            <span class="text-sky-400 font-bold">Ver receta →</span>
+          </div>
+          <div class="flex gap-2">
+            ${r.kcal ? `<button onclick="window.app.quickLogRecipeByIdx(${idx}, event)" class="pressable flex-1 py-2 rounded-xl bg-sky-500/15 text-sky-400 text-xs font-bold">+ Comí hoy</button>` : ''}
+            ${r.id ? `<button onclick="window.app.toggleMenuRecipe('${r.id}', event)" class="pressable flex-1 py-2 rounded-xl text-xs font-bold ${inMenu ? 'bg-emerald-500/20 text-emerald-400' : 'card-soft text-muted'}">${inMenu ? '✓ En súper' : '+ Súper'}</button>` : ''}
+          </div>
+        </div>
+      </div>`;
   }).join('');
+}
+
+function openRecipeDetailByIdx(idx) {
+  const r = state.renderedRecipes[idx];
+  if (!r) return;
+  state.activeRecipeDetail = r;
+  const inMenu = r.id && state.selectedMenuIds.includes(r.id);
+
+  document.getElementById('recipeDetailBody').innerHTML = `
+    <div class="relative h-48 -mx-5 -mt-4 sm:-mx-6 sm:-mt-6 mb-4 overflow-hidden rounded-t-[26px] bg-slate-900">
+      ${r.img ? `<img src="${r.img}" alt="${r.title}" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
+      <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent"></div>
+      <button onclick="window.app.closeRecipeDetail()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md text-white font-bold text-sm">✕</button>
+      <div class="absolute bottom-4 left-5 right-5">
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500 text-white">${r.days || r.cat}</span>
+        <h2 class="text-xl font-extrabold text-white mt-1 leading-tight">${r.title}</h2>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-2.5 text-center mb-4">
+      <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Porción / día</span><strong class="text-sm text-main">${r.kcal} cal</strong></div>
+      <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Proteína</span><strong class="text-sm text-emerald-400">${r.prot} g</strong></div>
+      <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Fibra</span><strong class="text-sm text-amber-400">${r.fibra || 0} g</strong></div>
+    </div>
+
+    <div class="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/25 space-y-1.5 text-xs mb-4">
+      <div><strong class="text-sky-400">🍽️ Porción diaria:</strong> <span class="text-main">${r.perDay || '1 porción individual'}</span></div>
+      <div><strong class="text-emerald-400">❄️ Conservación:</strong> <span class="text-main">${r.storage || 'Mantener en recipiente hermético en refrigeración.'}</span></div>
+    </div>
+
+    <div class="space-y-4 text-sm">
+      <div>
+        <h4 class="font-bold text-main mb-1.5">Ingredientes (${r.days || 'Receta'}):</h4>
+        <ul class="list-disc pl-5 text-muted space-y-1 text-xs sm:text-sm">${(r.ing || []).map(x => `<li>${x}</li>`).join('')}</ul>
+      </div>
+      <div>
+        <h4 class="font-bold text-main mb-1.5">Preparación paso a paso:</h4>
+        <ol class="list-decimal pl-5 text-main space-y-1.5 text-xs sm:text-sm">${(r.steps || []).map(x => `<li>${x}</li>`).join('')}</ol>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2.5 pt-5 mt-4 border-t border-[var(--border)]">
+      ${r.kcal ? `<button onclick="window.app.quickLogRecipeByIdx(${idx}, event); window.app.closeRecipeDetail();" class="pressable py-3 rounded-2xl btn-primary text-xs sm:text-sm font-bold">+ Comí hoy (${r.kcal} cal)</button>` : ''}
+      ${r.id ? `<button onclick="window.app.toggleMenuRecipe('${r.id}', event)" class="pressable py-3 rounded-2xl text-xs sm:text-sm font-bold ${inMenu ? 'btn-emerald' : 'card-soft text-main'}">${inMenu ? '✓ En mi Súper' : '+ Agregar al Súper'}</button>` : ''}
+    </div>
+  `;
+  document.getElementById('recipeDetailModal').classList.remove('hidden');
+}
+
+function closeRecipeDetail() {
+  document.getElementById('recipeDetailModal').classList.add('hidden');
+  state.activeRecipeDetail = null;
+}
+
+async function quickLogRecipeByIdx(idx, ev) {
+  if (ev) ev.stopPropagation();
+  const r = state.renderedRecipes[idx];
+  if (!r) return;
+  await pushMealLog({ momento: r.cat === 'Salsas' ? 'Comida' : r.cat, alimento: r.title, kcal: Number(r.kcal) || 0, prot: Number(r.prot) || 0 });
+  toast(`Agregado a Hoy (+${r.kcal} cal) ✓`);
 }
 
 function openChefModal() { document.getElementById('chefResult').classList.add('hidden'); document.getElementById('chefModal').classList.remove('hidden'); }
@@ -703,13 +730,13 @@ async function generateAiRecipe() {
     });
     const data = await res.json();
     if (data.status !== 'ok') throw new Error(data.message);
-    state.pendingAiRecipe = data.recipe;
-    const r = data.recipe;
+    state.pendingAiRecipe = { ...data.recipe, days: 'Chef IA', perDay: '1 porción', storage: 'Refrigerar en recipiente hermético.' };
+    const r = state.pendingAiRecipe;
     document.getElementById('chefResult').innerHTML = `
       <div class="card-soft p-4 space-y-2.5 text-sm">
-        <div class="flex justify-between items-center"><strong class="text-main">${r.title}</strong><span class="text-sky-500 font-bold">${r.kcal} cal</span></div>
+        <div class="flex justify-between items-center"><strong class="text-main">${r.title}</strong><span class="text-sky-400 font-bold">${r.kcal} cal</span></div>
         <ul class="list-disc pl-5 text-xs text-muted space-y-1">${r.ing.map(x => `<li>${x}</li>`).join('')}</ul>
-        <button onclick="window.app.savePendingAiRecipe()" class="pressable w-full bg-emerald-500 text-white font-bold py-3 rounded-xl text-sm">Guardar en mi Recetario</button>
+        <button onclick="window.app.savePendingAiRecipe()" class="pressable w-full btn-emerald font-bold py-3 rounded-xl text-sm">Guardar en mi Recetario</button>
       </div>`;
     document.getElementById('chefResult').classList.remove('hidden');
   } catch { toast('Error generando receta'); }
@@ -734,9 +761,9 @@ async function savePendingAiRecipe() {
 function setSemaforoCat(cat) { state.semaforoCat = cat; renderSemaforo(); }
 function renderSemaforo() {
   const tabs = [
-    { id: 'ROJO', label: 'Evitar', active: 'bg-rose-500 text-white' },
-    { id: 'AMARILLO', label: 'Con medida', active: 'bg-amber-500 text-white' },
-    { id: 'VERDE', label: 'Recomendados', active: 'bg-emerald-500 text-white' }
+    { id: 'ROJO', label: 'Evitar', active: 'bg-rose-500 text-white shadow-md shadow-rose-500/30' },
+    { id: 'AMARILLO', label: 'Con medida', active: 'bg-amber-500 text-white shadow-md shadow-amber-500/30' },
+    { id: 'VERDE', label: 'Recomendados', active: 'bg-emerald-500 text-white shadow-md shadow-emerald-500/30' }
   ];
   document.getElementById('semaforoTabs').innerHTML = tabs.map(t => `
     <button onclick="window.app.setSemaforoCat('${t.id}')" class="pressable py-2.5 rounded-2xl text-xs sm:text-sm font-bold ${state.semaforoCat === t.id ? t.active : 'card text-muted'}">${t.label}</button>
@@ -751,7 +778,7 @@ function renderSemaforo() {
 
 // --- SÚPER + PRECIOS + PRESUPUESTO ---
 function saveShoppingLocal() {
-  localStorage.setItem('nutri_shopping_v6', JSON.stringify(state.shoppingItems));
+  localStorage.setItem('nutri_shopping_v7', JSON.stringify(state.shoppingItems));
   localStorage.setItem('nutri_super_budget', String(state.superBudget));
 }
 function updateBudget(val) { state.superBudget = Math.max(0, Number(val) || 0); saveShoppingLocal(); renderShoppingSummaryOnly(); }
@@ -778,17 +805,17 @@ function renderShoppingSummaryOnly() {
   bar.style.width = Math.min(100, (totalEst / budget) * 100) + '%';
   if (totalEst <= budget * 0.88) {
     bar.className = 'h-full bg-emerald-500 transition-all duration-500';
-    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500';
+    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400';
     badge.textContent = `Viable (Sobran $${diff.toLocaleString('es-MX')})`;
     tip.textContent = 'Tu lista entra cómoda en el presupuesto semanal.';
   } else if (totalEst <= budget) {
     bar.className = 'h-full bg-amber-500 transition-all duration-500';
-    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-500';
+    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400';
     badge.textContent = `Justo (Quedan $${diff.toLocaleString('es-MX')})`;
     tip.textContent = 'Cerca del tope. Comprar fruta y verdura en mercado ahorra ~25%.';
   } else {
     bar.className = 'h-full bg-rose-500 transition-all duration-500';
-    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-500';
+    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400';
     badge.textContent = `Excede por $${Math.abs(diff).toLocaleString('es-MX')}`;
     tip.textContent = 'Tip ahorro: cambia pescado o frutos rojos por pollo, huevo, lentejas y papaya.';
   }
@@ -798,7 +825,7 @@ function renderShopping() {
   renderShoppingSummaryOnly();
   document.getElementById('shoppingList').innerHTML = state.shoppingItems.map((item, idx) => `
     <div class="card p-3.5 flex items-center gap-3">
-      <button onclick="window.app.toggleShop(${idx})" class="pressable w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 ${item.checked ? 'bg-sky-500 text-white font-bold' : 'border-2 border-slate-400/50'}">${item.checked ? '✓' : ''}</button>
+      <button onclick="window.app.toggleShop(${idx})" class="pressable w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 ${item.checked ? 'bg-sky-500 text-white font-bold' : 'border-2 border-slate-400/40'}">${item.checked ? '✓' : ''}</button>
       <div class="flex-1 min-w-0 cursor-pointer" onclick="window.app.toggleShop(${idx})">
         <div class="text-sm font-semibold truncate ${item.checked ? 'line-through text-muted' : 'text-main'}">${item.name}</div>
         <div class="text-xs text-muted">${item.cat || 'Básico'}</div>
@@ -826,7 +853,7 @@ async function saveShoppingLog() {
 function setActiveChart(type) {
   state.activeChart = type;
   ['peso', 'cintura', 'inflamacion'].forEach(t => {
-    document.getElementById('chartTab-' + t).className = `pressable flex-1 py-2 rounded-xl text-xs font-bold ${t === type ? 'bg-[#0A84FF] text-white' : 'text-muted'}`;
+    document.getElementById('chartTab-' + t).className = `pressable flex-1 py-2 rounded-xl text-xs font-bold ${t === type ? 'btn-primary' : 'text-muted'}`;
   });
   renderCharts();
 }
@@ -834,7 +861,7 @@ function setActiveChart(type) {
 function renderCharts() {
   if (state.activeChart === 'peso') {
     const pts = [...state.progreso].reverse().filter(p => p.peso).slice(-10).map(p => ({ label: p.fecha.slice(5), value: p.peso }));
-    renderLineChart('mainChart', pts, { color: '#0A84FF', unit: 'kg' });
+    renderLineChart('mainChart', pts, { color: '#0EA5E9', unit: 'kg' });
   } else if (state.activeChart === 'cintura') {
     const pts = [...state.progreso].reverse().filter(p => p.cintura).slice(-10).map(p => ({ label: p.fecha.slice(5), value: p.cintura }));
     renderLineChart('mainChart', pts, { color: '#10B981', unit: 'cm' });
@@ -883,9 +910,9 @@ function labStatusBadge(key, val) {
   if (val === null || val === undefined || val === '') return '';
   const ref = LAB_REFS[key];
   if (!ref) return '';
-  if (val <= ref.okMax) return '<span class="text-emerald-500 font-bold">● Normal</span>';
-  if (val <= ref.warnMax) return '<span class="text-amber-500 font-bold">● Límite</span>';
-  return '<span class="text-rose-500 font-bold">● Alto</span>';
+  if (val <= ref.okMax) return '<span class="text-emerald-400 font-bold">● Normal</span>';
+  if (val <= ref.warnMax) return '<span class="text-amber-400 font-bold">● Límite</span>';
+  return '<span class="text-rose-400 font-bold">● Alto</span>';
 }
 
 function renderLabs() {
@@ -893,7 +920,7 @@ function renderLabs() {
   if (!state.labs.length) { el.innerHTML = '<p class="text-xs text-muted text-center py-6">Aún no has guardado estudios de laboratorio.</p>'; return; }
   el.innerHTML = state.labs.map(l => `
     <div class="card p-4 space-y-3">
-      <div class="flex justify-between border-b border-[var(--border)] pb-2"><span class="text-xs font-bold text-sky-500">Estudio Clínico</span><span class="text-xs text-muted tabular-nums">${l.fecha}</span></div>
+      <div class="flex justify-between border-b border-[var(--border)] pb-2"><span class="text-xs font-bold text-sky-400">Estudio Clínico</span><span class="text-xs text-muted tabular-nums">${l.fecha}</span></div>
       <div class="grid grid-cols-2 gap-2.5 text-xs">
         ${['glucosa', 'trigliceridos', 'colesterol', 'alt', 'ast', 'hba1c'].map(k => l[k] !== null && l[k] !== '' ? `<div class="card-soft p-2.5 flex justify-between items-center"><div><span class="text-muted block text-[11px]">${LAB_REFS[k].label}</span><strong class="text-main text-sm tabular-nums">${l[k]}</strong></div><div class="text-[11px]">${labStatusBadge(k, l[k])}</div></div>` : '').join('')}
       </div>
@@ -954,7 +981,7 @@ async function saveSettings() {
   u.fontSize = document.getElementById('profFont').value;
 
   state.gasUrl = document.getElementById('gasUrlInput').value.trim() || DEFAULT_GAS_URL;
-  localStorage.setItem('nutri_users_v6', JSON.stringify(state.users));
+  localStorage.setItem('nutri_users_v7', JSON.stringify(state.users));
   localStorage.setItem('nutri_gas_url', state.gasUrl);
 
   applyAppearance(u.theme, u.fontSize);
@@ -981,11 +1008,10 @@ async function syncFromServer() {
     const data = await res.json();
     if (data.status === 'ok') {
       if (data.users && data.users.length) {
-        // Preservar preferencias locales de tema/fuente
         const prefs = {};
         state.users.forEach(u => { prefs[u.id] = { theme: u.theme, fontSize: u.fontSize }; });
         state.users = data.users.map(u => ({ ...u, ...(prefs[u.id] || { theme: 'dark', fontSize: 'normal' }) }));
-        localStorage.setItem('nutri_users_v6', JSON.stringify(state.users));
+        localStorage.setItem('nutri_users_v7', JSON.stringify(state.users));
       }
       state.hoy = data.hoy;
       if (data.diarioHist) state.diarioHist = data.diarioHist;
@@ -1017,7 +1043,9 @@ window.app = {
   selectLoginUser, backToUsers, pressPin, backspacePin, logoutUser,
   toggleQuickTheme, switchTab, switchSubTab, openRescueModal, closeRescueModal, setRescueTab,
   printDoctorReport, addWater, toggleHabit, setInflamacion, toggleTransito,
-  openMealSheet, closeMealSheet, estimateMealWithAI, addMealManual, quickLogRecipeByIdx, removeMealLocal,
+  openMealSheet, closeMealSheet, switchMealModalTab, renderMealRecipePicker, pickRecipeForMeal,
+  estimateMealWithAI, addMealManual, quickLogRecipeByIdx, removeMealLocal,
+  openRecipeDetailByIdx, closeRecipeDetail,
   generateWeeklyReport, setScanMode, handleImageSelected, setRecipeCat,
   toggleMenuRecipe, buildShoppingFromMenu, openChefModal, closeChefModal,
   generateAiRecipe, savePendingAiRecipe, setSemaforoCat, renderSemaforo,
