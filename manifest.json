@@ -1,0 +1,16 @@
+{
+  "name": "NutriPlan Pro",
+  "short_name": "NutriPlan",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#080D18",
+  "theme_color": "#080D18",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/2966/2966327.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

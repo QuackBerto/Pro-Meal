@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#080D18" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <title>NutriPlan Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="px-5 pt-3 pb-3 flex items-center justify-between">
+      <div>
+        <p class="text-[11px] uppercase tracking-widest text-sky-400 font-semibold">Plan Clínico Anual</p>
+        <h1 id="headerTitle" class="text-xl font-bold tracking-tight">Resumen de Hoy</h1>
+      </div>
+      <button onclick="window.app.openSettings()" class="pressable glass w-10 h-10 rounded-full flex items-center justify-center text-slate-300" aria-label="Configuración">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </header>
+
+    <!-- Main Scroll Area -->
+    <main class="scroll-area px-5 space-y-5">
+
+      <!-- TAB 1: HOY -->
+      <section id="tab-hoy" class="tab-view active space-y-4">
+        <!-- Anillo de Agua -->
+        <div class="glass rounded-3xl p-5 flex items-center justify-between gap-4">
+          <div class="relative w-28 h-28 flex items-center justify-center shrink-0">
+            <svg class="w-28 h-28 -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="42" stroke="rgba(255,255,255,0.08)" stroke-width="8" fill="none" />
+              <circle id="waterRing" class="ring-progress" cx="50" cy="50" r="42" stroke="#0070D1" stroke-width="8" stroke-linecap="round" fill="none" stroke-dasharray="263.89" stroke-dashoffset="263.89" />
+            </svg>
+            <div class="absolute text-center">
+              <div id="waterLiters" class="text-lg font-bold">0.0 L</div>
+              <div class="text-[10px] text-slate-400">Meta 3.0 L</div>
+            </div>
+          </div>
+          <div class="flex-1 space-y-3">
+            <div>
+              <h2 class="font-semibold text-base">Hidratación Diaria</h2>
+              <p class="text-xs text-slate-400">Clave para que la fibra destrabe el intestino y baje la inflamación.</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="window.app.addWater(250)" class="pressable flex-1 bg-[#0070D1] hover:bg-blue-600 text-white text-xs font-semibold py-2.5 rounded-xl">+250 ml</button>
+              <button onclick="window.app.addWater(500)" class="pressable flex-1 bg-white/10 hover:bg-white/15 text-white text-xs font-semibold py-2.5 rounded-xl">+500 ml</button>
+              <button onclick="window.app.addWater(-250)" class="pressable w-10 bg-white/5 text-slate-400 text-xs font-bold rounded-xl">−</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Checklist de Hábitos -->
+        <div class="glass rounded-3xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-semibold text-sm uppercase tracking-wider text-slate-300">Protocolo Diario</h2>
+            <span id="syncBadge" class="text-[11px] text-emerald-400 font-medium">Local</span>
+          </div>
+          <div id="habitsList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Resumen rápido del menú del día -->
+        <div class="glass rounded-3xl p-5 space-y-3">
+          <h2 class="font-semibold text-sm uppercase tracking-wider text-slate-300">Estructura Sugerida Hoy</h2>
+          <div class="space-y-2 text-xs">
+            <div class="p-3 rounded-2xl bg-white/5">
+              <span class="text-sky-400 font-semibold">Desayuno:</span> Yogur griego + papaya/manzana + chía remojada
+            </div>
+            <div class="p-3 rounded-2xl bg-white/5">
+              <span class="text-emerald-400 font-semibold">Comida:</span> 200 g pollo en salsa casera sin sal + ¾ taza arroz + verduras cocidas
+            </div>
+            <div class="p-3 rounded-2xl bg-white/5">
+              <span class="text-amber-400 font-semibold">Cena:</span> 3 huevos con espinaca o 120 g queso panela + 1-2 tortillas maíz
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ESCÁNER IA -->
+      <section id="tab-scanner" class="tab-view space-y-4">
+        <div class="glass rounded-3xl p-5 text-center space-y-4">
+          <div class="space-y-1">
+            <h2 class="text-lg font-bold">Escáner Nutricional IA</h2>
+            <p class="text-xs text-slate-400">Toma foto a la tabla nutrimental o ingredientes. Detecta azúcar oculta, sodio, harinas y polialcoholes.</p>
+          </div>
+
+          <div id="scanPreviewBox" class="relative w-full h-56 rounded-2xl bg-slate-900/80 border border-dashed border-slate-700 flex flex-col items-center justify-center overflow-hidden">
+            <img id="scanPreviewImg" class="hidden w-full h-full object-cover" alt="Vista previa" />
+            <div id="scanLaser" class="hidden absolute inset-x-0 top-0 h-0.5 bg-sky-400 scanner-beam"></div>
+            <div id="scanPlaceholder" class="text-slate-400 space-y-2 px-4">
+              <svg class="w-10 h-10 mx-auto text-sky-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/></svg>
+              <p class="text-xs">Enfoca bien los ingredientes</p>
+            </div>
+          </div>
+
+          <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="window.app.handleImageSelected(event)" />
+          <input id="galleryInput" type="file" accept="image/*" class="hidden" onchange="window.app.handleImageSelected(event)" />
+
+          <div class="grid grid-cols-2 gap-3">
+            <button onclick="document.getElementById('cameraInput').click()" class="pressable bg-[#0070D1] text-white font-semibold text-sm py-3 rounded-2xl">Usar Cámara</button>
+            <button onclick="document.getElementById('galleryInput').click()" class="pressable bg-white/10 text-white font-semibold text-sm py-3 rounded-2xl">Subir Foto</button>
+          </div>
+        </div>
+
+        <div id="scanResultBox" class="hidden glass rounded-3xl p-5 space-y-3"></div>
+
+        <div class="space-y-2">
+          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold px-1">Escaneos Recientes</h3>
+          <div id="scanHistoryList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: RECETARIO -->
+      <section id="tab-recetas" class="tab-view space-y-4">
+        <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar" id="recipeFilters"></div>
+        <div id="recipesList" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 4: SEMÁFORO -->
+      <section id="tab-semaforo" class="tab-view space-y-4">
+        <input id="semaforoSearch" type="text" oninput="window.app.renderSemaforo()" placeholder="Buscar alimento (ej. pan, jamón, papaya)..." class="w-full glass rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        <div class="grid grid-cols-3 gap-2" id="semaforoTabs"></div>
+        <div id="semaforoList" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB 5: SÚPER Y PROGRESO -->
+      <section id="tab-progreso" class="tab-view space-y-4">
+        <div class="glass p-1.5 rounded-2xl grid grid-cols-2 gap-1">
+          <button id="subBtnSuper" onclick="window.app.switchSubTab('super')" class="pressable py-2 rounded-xl text-xs font-semibold bg-[#0070D1] text-white">Lista del Súper</button>
+          <button id="subBtnPeso" onclick="window.app.switchSubTab('peso')" class="pressable py-2 rounded-xl text-xs font-semibold text-slate-400">Peso y Meta</button>
+        </div>
+
+        <div id="sub-super" class="space-y-3">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs text-slate-400">Toca para tachar del carrito</span>
+            <button onclick="window.app.resetShopping()" class="text-xs text-sky-400 font-semibold">Reiniciar lista</button>
+          </div>
+          <div id="shoppingList" class="space-y-2"></div>
+        </div>
+
+        <div id="sub-peso" class="hidden space-y-4">
+          <div class="glass rounded-3xl p-5 space-y-3">
+            <div class="flex justify-between items-end">
+              <div>
+                <p class="text-xs text-slate-400">Meta Fase 1 (Hígado Graso)</p>
+                <p class="text-2xl font-bold">88.0 kg</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs text-slate-400">Actual</p>
+                <p id="currentWeightDisplay" class="text-xl font-bold text-sky-400">98.0 kg</p>
+              </div>
+            </div>
+            <div class="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+              <div id="weightBar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-500" style="width: 5%"></div>
+            </div>
+          </div>
+
+          <div class="glass rounded-3xl p-5 space-y-3">
+            <h3 class="font-semibold text-sm">Registrar Avance</h3>
+            <div class="grid grid-cols-2 gap-3">
+              <input id="inputPeso" type="number" step="0.1" placeholder="Peso (kg)" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+              <input id="inputCintura" type="number" step="0.5" placeholder="Cintura (cm)" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+            </div>
+            <input id="inputNotas" type="text" placeholder="Notas (ej. menos inflamado esta semana)" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-sky-500" />
+            <button onclick="window.app.saveWeight()" class="pressable w-full bg-[#0070D1] text-white font-semibold text-sm py-3 rounded-2xl">Guardar en Google Sheets</button>
+          </div>
+
+          <div id="weightHistory" class="space-y-2"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav fixed bottom-0 inset-x-0 glass border-t border-white/10 px-2 pt-2 flex justify-around items-center z-40">
+      <button onclick="window.app.switchTab('hoy','Resumen de Hoy')" data-tab="hoy" class="nav-btn pressable flex flex-col items-center gap-1 px-3 py-1 text-sky-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span class="text-[10px] font-medium">Hoy</span>
+      </button>
+      <button onclick="window.app.switchTab('recetas','Recetario Clínico')" data-tab="recetas" class="nav-btn pressable flex flex-col items-center gap-1 px-3 py-1 text-slate-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        <span class="text-[10px] font-medium">Recetas</span>
+      </button>
+      <button onclick="window.app.switchTab('scanner','Escáner IA')" data-tab="scanner" class="nav-btn pressable -mt-5 w-14 h-14 rounded-full bg-[#0070D1] shadow-lg shadow-blue-900/50 flex items-center justify-center text-white">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+      </button>
+      <button onclick="window.app.switchTab('semaforo','Semáforo')" data-tab="semaforo" class="nav-btn pressable flex flex-col items-center gap-1 px-3 py-1 text-slate-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        <span class="text-[10px] font-medium">Semáforo</span>
+      </button>
+      <button onclick="window.app.switchTab('progreso','Súper y Meta')" data-tab="progreso" class="nav-btn pressable flex flex-col items-center gap-1 px-3 py-1 text-slate-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+        <span class="text-[10px] font-medium">Progreso</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal Configuración GAS URL -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-5">
+    <div class="glass rounded-3xl p-6 w-full max-w-md space-y-4">
+      <h2 class="text-lg font-bold">Conexión Google Apps Script</h2>
+      <p class="text-xs text-slate-400">Pega aquí la URL de tu aplicación web de Apps Script para sincronizar datos y activar el escáner con Gemini.</p>
+      <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-3 text-xs text-white focus:outline-none focus:border-sky-500" />
+      <div class="flex gap-2">
+        <button onclick="window.app.closeSettings()" class="pressable flex-1 bg-white/10 py-2.5 rounded-xl text-xs font-semibold">Cancelar</button>
+        <button onclick="window.app.saveSettings()" class="pressable flex-1 bg-[#0070D1] py-2.5 rounded-xl text-xs font-semibold">Guardar y Sincronizar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 glass px-4 py-2 rounded-full text-xs font-medium opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
