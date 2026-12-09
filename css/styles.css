@@ -190,11 +190,15 @@ input:focus, textarea:focus, select:focus {
 /* APP LAYOUT ANCLADO AL 100% REAL DE LA PANTALLA */
 .app-layout {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 1;
   display: flex;
   width: 100%;
-  height: 100%;
+  height: 100dvh;
+  min-height: 100%;
   overflow: hidden;
 }
 
@@ -269,7 +273,7 @@ input:focus, textarea:focus, select:focus {
   padding-top: 14px;
   padding-left: calc(var(--sal) + 12px);
   padding-right: calc(var(--sar) + 12px);
-  padding-bottom: calc(74px + var(--sab));
+  padding-bottom: calc(68px + var(--sab) * 0.5);
 }
 @media (min-width: 1024px) { .scroll-area { padding: 26px 32px 48px 32px; } }
 .scroll-area::-webkit-scrollbar, .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -287,13 +291,21 @@ input:focus, textarea:focus, select:focus {
   left: 0;
   right: 0;
   width: 100%;
-  background-color: var(--bg-elevated);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background-color: var(--card-solid);
   border-top: 1px solid var(--border);
-  padding: 4px calc(var(--sar) + 8px) calc(var(--sab) * 0.45 + 6px) calc(var(--sal) + 8px);
+  padding: 4px calc(var(--sar) + 8px) calc(var(--sab) * 0.4 + 6px) calc(var(--sal) + 8px);
   z-index: 40;
   pointer-events: auto;
+}
+.mobile-dock-wrap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 80px;
+  background-color: var(--card-solid);
+  pointer-events: none;
 }
 @media (min-width: 1024px) { .mobile-dock-wrap { display: none; } }
 
