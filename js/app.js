@@ -1,4 +1,4 @@
-import { DEFAULT_GAS_URL, DEFAULT_USERS, HABITS, RESCUE_GUIDES, CATEGORY_THEME, BASE_SHOPPING_CATALOG, RECIPES, SEMAFORO, LAB_REFS } from './data.js';
+import { DEFAULT_GAS_URL, DEFAULT_USERS, HABITS, RESCUE_GUIDES, CATEGORY_THEME, BASE_SHOPPING_CATALOG, RECIPES, QUICK_MEALS, SEMAFORO, LAB_REFS } from './data.js';
 import { renderLineChart } from './charts.js';
 
 function loadDefaultShopping() {
@@ -26,10 +26,13 @@ const state = {
   scanMode: 'label',
   activeChart: 'peso',
   rescueTab: 'hambre',
-  mealModalTab: 'recipe',
+  mealModalTab: 'quick',
   pendingAiRecipe: null,
   renderedRecipes: [],
-  activeRecipeDetail: null
+  activeRecipeDetail: null,
+  currentTab: 'hoy',
+  lastBackPress: 0,
+  shopSyncTimer: null
 };
 
 function uKey(suffix) { return `nutri_${state.currentUserId}_${suffix}`; }
@@ -89,6 +92,63 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
 }
 
+
+// --- CONTROL DEL BOTÓN ATRÁS EN ANDROID (EVITA SALIRSE DE LA APP) ---
+function pushNavState(info) {
+  try {
+    window.history.pushState({ nutriApp: true, ...info }, '');
+  } catch {}
+}
+
+function closeAllModalsSilent() {
+  const modalIds = ['recipeDetailModal', 'mealSheet', 'rescueModal', 'chefModal', 'settingsModal'];
+  let closedAny = false;
+  modalIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && !el.classList.contains('hidden')) {
+      el.classList.add('hidden');
+      closedAny = true;
+    }
+  });
+  state.activeRecipeDetail = null;
+  return closedAny;
+}
+
+window.addEventListener('popstate', () => {
+  // 1. Si está en pantalla de PIN, regresar a selección de usuarios
+  const lockScreen = document.getElementById('lockScreen');
+  if (lockScreen && !lockScreen.classList.contains('hidden')) {
+    const pinStep = document.getElementById('pinPadStep');
+    if (pinStep && !pinStep.classList.contains('hidden')) {
+      backToUsers(true);
+      pushNavState({ screen: 'users' });
+    }
+    return;
+  }
+
+  // 2. Si hay algún modal abierto, cerrarlo primero
+  if (closeAllModalsSilent()) {
+    pushNavState({ tab: state.currentTab });
+    return;
+  }
+
+  // 3. Si está en otra pestaña distinta a 'hoy', regresar a 'hoy'
+  if (state.currentTab && state.currentTab !== 'hoy') {
+    switchTab('hoy', 'Resumen de Hoy', true);
+    pushNavState({ tab: 'hoy' });
+    return;
+  }
+
+  // 4. Si ya está en 'hoy', pedir doble toque para salir en vez de cerrar de golpe
+  const now = Date.now();
+  if (now - state.lastBackPress < 2000) {
+    return;
+  }
+  state.lastBackPress = now;
+  toast('Presiona atrás de nuevo para salir');
+  pushNavState({ tab: 'hoy' });
+});
+
 // --- PERFILES + PIN ---
 function renderUserSelect() {
   document.getElementById('userCards').innerHTML = state.users.map((u, idx) => `
@@ -112,9 +172,10 @@ function selectLoginUser(id) {
   document.getElementById('userSelectStep').classList.add('hidden');
   document.getElementById('pinPadStep').classList.remove('hidden');
   updatePinDots();
+  pushNavState({ screen: 'pin' });
 }
 
-function backToUsers() {
+function backToUsers(fromPop) {
   state.pinBuffer = '';
   document.getElementById('pinPadStep').classList.add('hidden');
   document.getElementById('userSelectStep').classList.remove('hidden');
@@ -162,6 +223,7 @@ function loginSuccess(userId) {
   document.getElementById('sidebarUserName').textContent = u.name;
   document.getElementById('goalWeightDisplay').textContent = `${u.goalWeight.toFixed(1)} kg`;
 
+  checkGuideVisibility();
   renderHoy();
   renderMeals();
   renderRecipes();
@@ -170,6 +232,7 @@ function loginSuccess(userId) {
   renderProgress();
   renderLabs();
   renderScanHistory();
+  pushNavState({ tab: 'hoy' });
   syncFromServer();
 }
 
@@ -197,7 +260,8 @@ function loadUserLocalData() {
 }
 
 // --- NAVEGACIÓN ---
-function switchTab(tab, title) {
+function switchTab(tab, title, fromPop) {
+  state.currentTab = tab;
   document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
   document.getElementById('headerTitle').textContent = title;
@@ -206,6 +270,7 @@ function switchTab(tab, title) {
   document.querySelectorAll('.nav-item, .side-btn').forEach(btn => {
     if (btn.dataset.tab) btn.classList.toggle('active', btn.dataset.tab === tab);
   });
+  if (!fromPop) pushNavState({ tab });
   if (tab === 'progreso') renderCharts();
 }
 
@@ -222,7 +287,7 @@ function switchSubTab(sub) {
 function openRescueModal(initialTab) {
   state.rescueTab = initialTab || 'hambre';
   renderRescueContent();
-  document.getElementById('rescueModal').classList.remove('hidden');
+  document.getElementById('rescueModal').classList.remove('hidden'); pushNavState({ modal: 'rescue' });
 }
 function closeRescueModal() { document.getElementById('rescueModal').classList.add('hidden'); }
 function setRescueTab(tab) { state.rescueTab = tab; renderRescueContent(); }
@@ -284,22 +349,109 @@ function printDoctorReport() {
   window.print();
 }
 
-// --- REGISTRAR COMIDA (RECETARIO O MANUAL/IA) ---
+
+function dismissGuide() {
+  localStorage.setItem('nutri_hide_guide_v9', '1');
+  const g = document.getElementById('quickStartGuide');
+  if (g) g.classList.add('hidden');
+}
+
+function checkGuideVisibility() {
+  const g = document.getElementById('quickStartGuide');
+  if (g && localStorage.getItem('nutri_hide_guide_v9') === '1') {
+    g.classList.add('hidden');
+  }
+}
+
+// --- REGISTRAR COMIDA (SÚPER RÁPIDO: 1 TOQUE O 1 FRASE IA) ---
 function openMealSheet(defaultTab) {
-  state.mealModalTab = defaultTab || 'recipe';
-  document.getElementById('mealSheet').classList.remove('hidden');
+  state.mealModalTab = defaultTab || 'quick';
+  const manualBox = document.getElementById('manualKcalFields');
+  if (manualBox) manualBox.classList.add('hidden');
+  document.getElementById('mealSheet').classList.remove('hidden'); pushNavState({ modal: 'meal' });
   switchMealModalTab(state.mealModalTab);
 }
 function closeMealSheet() { document.getElementById('mealSheet').classList.add('hidden'); }
 
+function toggleManualMealFields() {
+  const box = document.getElementById('manualKcalFields');
+  if (box) box.classList.toggle('hidden');
+}
+
 function switchMealModalTab(tab) {
   state.mealModalTab = tab;
-  const isRecipe = tab === 'recipe';
-  document.getElementById('mealTabRecipePanel').classList.toggle('hidden', !isRecipe);
-  document.getElementById('mealTabManualPanel').classList.toggle('hidden', isRecipe);
-  document.getElementById('mealTabBtn-recipe').className = `pressable flex-1 py-2.5 rounded-xl text-xs font-bold ${isRecipe ? 'btn-primary' : 'text-muted'}`;
-  document.getElementById('mealTabBtn-manual').className = `pressable flex-1 py-2.5 rounded-xl text-xs font-bold ${!isRecipe ? 'btn-primary' : 'text-muted'}`;
-  if (isRecipe) renderMealRecipePicker();
+  const isQuick = tab === 'quick';
+  document.getElementById('mealTabQuickPanel').classList.toggle('hidden', !isQuick);
+  document.getElementById('mealTabRecipePanel').classList.toggle('hidden', isQuick);
+  document.getElementById('mealTabBtn-quick').className = `pressable flex-1 py-2.5 rounded-xl text-xs font-bold ${isQuick ? 'btn-primary' : 'text-muted'}`;
+  document.getElementById('mealTabBtn-recipe').className = `pressable flex-1 py-2.5 rounded-xl text-xs font-bold ${!isQuick ? 'btn-primary' : 'text-muted'}`;
+  if (isQuick) renderQuickMeals();
+  else renderMealRecipePicker();
+}
+
+function renderQuickMeals() {
+  const recents = JSON.parse(localStorage.getItem(uKey('recent_meals')) || '[]');
+  const recBox = document.getElementById('recentMealsQuickBox');
+  const recList = document.getElementById('recentMealsQuickList');
+  if (recents.length) {
+    recBox.classList.remove('hidden');
+    recList.innerHTML = recents.slice(0, 4).map(m => `
+      <div class="card-soft p-2.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs sm:text-sm font-bold text-main truncate">${m.alimento}</div>
+          <div class="text-[11px] text-muted">${m.momento} · <strong class="text-sky-400">${m.kcal} cal</strong> · ${m.prot}g prot</div>
+        </div>
+        <button onclick="window.app.pickRecipeForMeal('${m.alimento.replace(/'/g, "\'")}','${m.momento}',${m.kcal},${m.prot})" class="pressable px-3.5 py-2 rounded-xl btn-emerald text-xs font-bold shrink-0">+ Repetir</button>
+      </div>
+    `).join('');
+  } else {
+    recBox.classList.add('hidden');
+  }
+
+  document.getElementById('quickMealsList').innerHTML = QUICK_MEALS.map(q => `
+    <div class="card-soft p-2.5 flex items-center gap-3">
+      <span class="w-10 h-10 rounded-xl card flex items-center justify-center text-xl shrink-0">${q.icon}</span>
+      <div class="flex-1 min-w-0">
+        <div class="text-xs sm:text-sm font-bold text-main truncate">${q.title}</div>
+        <div class="text-[11px] text-muted">${q.cat} · <strong class="text-sky-400">${q.kcal} cal</strong> · ${q.prot}g prot</div>
+      </div>
+      <button onclick="window.app.pickRecipeForMeal('${q.title.replace(/'/g, "\'")}','${q.cat}',${q.kcal},${q.prot})" class="pressable px-3.5 py-2 rounded-xl btn-primary text-xs font-bold shrink-0">+ Agregar</button>
+    </div>
+  `).join('');
+}
+
+async function quickSaveMealWithAI() {
+  const input = document.getElementById('mealNameInput');
+  const text = input.value.trim();
+  const momento = document.getElementById('mealMomentoInput').value;
+  if (!text) return toast('Escribe qué comiste primero');
+  if (!state.gasUrl) return toast('Falta configurar el enlace /exec');
+
+  const btn = document.getElementById('aiQuickSaveBtn');
+  btn.textContent = 'Calculando y guardando...'; btn.disabled = true;
+  try {
+    const res = await fetch(state.gasUrl, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'estimateMealText', userId: state.currentUserId, text })
+    });
+    const data = await res.json();
+    if (data.status === 'ok' && data.est) {
+      const alimento = data.est.alimento || text;
+      const kcal = Number(data.est.kcal) || 0;
+      const prot = Number(data.est.prot) || 0;
+      await pushMealLog({ momento, alimento, kcal, prot });
+      input.value = '';
+      closeMealSheet();
+      toast(`Guardado: ${alimento} (+${kcal} cal) ✓`);
+    } else {
+      toast('No se pudo calcular; prueba elegir de la lista de 1 toque');
+    }
+  } catch {
+    toast('Error de conexión con la IA');
+  } finally {
+    btn.textContent = '✨ Calcular y Guardar Automático';
+    btn.disabled = false;
+  }
 }
 
 function renderMealRecipePicker() {
@@ -425,6 +577,9 @@ async function pushMealLog(m) {
   const entry = { id: 'm_' + Date.now(), fecha: now.toISOString().slice(0, 10), hora: now.toTimeString().slice(0, 5), ...m };
   state.mealsToday.unshift(entry);
   localStorage.setItem(uKey('meals_today'), JSON.stringify(state.mealsToday));
+  const recents = JSON.parse(localStorage.getItem(uKey('recent_meals')) || '[]').filter(x => x.alimento !== entry.alimento);
+  recents.unshift({ momento: entry.momento, alimento: entry.alimento, kcal: entry.kcal, prot: entry.prot });
+  localStorage.setItem(uKey('recent_meals'), JSON.stringify(recents.slice(0, 8)));
   renderMeals();
   if (state.gasUrl) {
     try {
@@ -436,10 +591,22 @@ async function pushMealLog(m) {
   }
 }
 
-function removeMealLocal(idx) {
+async function removeMealLocal(idx) {
+  const removed = state.mealsToday[idx];
   state.mealsToday.splice(idx, 1);
   localStorage.setItem(uKey('meals_today'), JSON.stringify(state.mealsToday));
+  const recents = JSON.parse(localStorage.getItem(uKey('recent_meals')) || '[]').filter(x => x.alimento !== entry.alimento);
+  recents.unshift({ momento: entry.momento, alimento: entry.alimento, kcal: entry.kcal, prot: entry.prot });
+  localStorage.setItem(uKey('recent_meals'), JSON.stringify(recents.slice(0, 8)));
   renderMeals();
+  if (state.gasUrl && removed) {
+    try {
+      await fetch(state.gasUrl, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'deleteMealLog', userId: state.currentUserId, data: removed })
+      });
+    } catch {}
+  }
 }
 
 // --- HOY (AGUA, HÁBITOS, BITÁCORA) ---
@@ -466,8 +633,12 @@ function renderHoy() {
       </button>`;
   }).join('');
 
+  const infLabels = ['', 'Plano', 'Poco', 'Medio', 'Alto', 'Mucho'];
   document.getElementById('inflamacionButtons').innerHTML = [1, 2, 3, 4, 5].map(n => `
-    <button onclick="window.app.setInflamacion(${n})" class="pressable flex-1 py-2.5 rounded-xl text-sm font-bold border transition ${state.hoy.inflamacion === n ? 'btn-primary border-sky-400' : 'card-soft text-muted'}">${n}</button>
+    <button onclick="window.app.setInflamacion(${n})" class="pressable flex-1 py-2 rounded-xl border transition flex flex-col items-center leading-tight ${state.hoy.inflamacion === n ? 'btn-primary border-sky-400' : 'card-soft text-muted'}">
+      <span class="text-sm font-extrabold">${n}</span>
+      <span class="text-[10px] font-semibold mt-0.5">${infLabels[n]}</span>
+    </button>
   `).join('');
 
   const transitoBtn = document.getElementById('transitoBtn');
@@ -708,7 +879,7 @@ function openRecipeDetailByIdx(idx) {
       ${r.kcal ? `<button onclick="window.app.quickLogRecipeByIdx(${idx}, event); window.app.closeRecipeDetail();" class="pressable py-3 rounded-2xl btn-primary text-xs sm:text-sm font-bold">+ Comí hoy (${r.kcal} cal)</button>` : ''}
       ${r.id ? `<button onclick="window.app.toggleMenuRecipe('${r.id}', event)" class="pressable py-3 rounded-2xl text-xs sm:text-sm font-bold ${inMenu ? 'btn-emerald' : 'card-soft text-main'}">${inMenu ? '✓ En mi Súper' : '+ Agregar al Súper'}</button>` : ''}
     </div>`;
-  document.getElementById('recipeDetailModal').classList.remove('hidden');
+  document.getElementById('recipeDetailModal').classList.remove('hidden'); pushNavState({ modal: 'recipe' });
 }
 
 function closeRecipeDetail() { document.getElementById('recipeDetailModal').classList.add('hidden'); state.activeRecipeDetail = null; }
@@ -721,7 +892,7 @@ async function quickLogRecipeByIdx(idx, ev) {
   toast(`Agregado a Hoy (+${r.kcal} cal) ✓`);
 }
 
-function openChefModal() { document.getElementById('chefResult').classList.add('hidden'); document.getElementById('chefModal').classList.remove('hidden'); }
+function openChefModal() { document.getElementById('chefResult').classList.add('hidden'); document.getElementById('chefModal').classList.remove('hidden'); pushNavState({ modal: 'chef' }); }
 function closeChefModal() { document.getElementById('chefModal').classList.add('hidden'); }
 
 async function generateAiRecipe() {
@@ -787,6 +958,20 @@ function renderSemaforo() {
 function saveShoppingLocal() {
   localStorage.setItem('nutri_shopping_v8', JSON.stringify(state.shoppingItems));
   localStorage.setItem('nutri_super_budget', String(state.superBudget));
+  if (!state.gasUrl || !state.currentUserId) return;
+  clearTimeout(state.shopSyncTimer);
+  state.shopSyncTimer = setTimeout(async () => {
+    try {
+      await fetch(state.gasUrl, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'saveShoppingState',
+          userId: state.currentUserId,
+          data: { budget: state.superBudget, items: state.shoppingItems }
+        })
+      });
+    } catch {}
+  }, 900);
 }
 function updateBudget(val) { state.superBudget = Math.max(0, Number(val) || 0); saveShoppingLocal(); renderShoppingSummaryOnly(); }
 function updateItemPrice(idx, val) { state.shoppingItems[idx].price = Math.max(0, Number(val) || 0); saveShoppingLocal(); renderShoppingSummaryOnly(); }
@@ -972,7 +1157,7 @@ function openSettings() {
   document.getElementById('profFont').value = fs;
   renderFontScaleButtons(fs);
   document.getElementById('gasUrlInput').value = state.gasUrl;
-  document.getElementById('settingsModal').classList.remove('hidden');
+  document.getElementById('settingsModal').classList.remove('hidden'); pushNavState({ modal: 'settings' });
 }
 function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
 
@@ -1029,10 +1214,19 @@ async function syncFromServer() {
       state.escaneos = data.escaneos;
       if (data.customRecipes) state.customRecipes = data.customRecipes;
       if (data.labs) state.labs = data.labs;
+      if (data.shoppingState && Array.isArray(data.shoppingState.items)) {
+        state.shoppingItems = data.shoppingState.items;
+        if (data.shoppingState.budget) state.superBudget = Number(data.shoppingState.budget);
+        localStorage.setItem('nutri_shopping_v8', JSON.stringify(state.shoppingItems));
+        localStorage.setItem('nutri_super_budget', String(state.superBudget));
+      }
 
       localStorage.setItem(uKey('hoy'), JSON.stringify(state.hoy));
       localStorage.setItem(uKey('diario_hist'), JSON.stringify(state.diarioHist));
       localStorage.setItem(uKey('meals_today'), JSON.stringify(state.mealsToday));
+  const recents = JSON.parse(localStorage.getItem(uKey('recent_meals')) || '[]').filter(x => x.alimento !== entry.alimento);
+  recents.unshift({ momento: entry.momento, alimento: entry.alimento, kcal: entry.kcal, prot: entry.prot });
+  localStorage.setItem(uKey('recent_meals'), JSON.stringify(recents.slice(0, 8)));
       localStorage.setItem(uKey('progreso'), JSON.stringify(state.progreso));
       localStorage.setItem(uKey('escaneos'), JSON.stringify(state.escaneos));
       localStorage.setItem('nutri_custom_recipes', JSON.stringify(state.customRecipes));
@@ -1042,25 +1236,39 @@ async function syncFromServer() {
       document.getElementById('activeUserBadge').textContent = u.name;
       document.getElementById('sidebarUserName').textContent = u.name;
       document.getElementById('goalWeightDisplay').textContent = `${u.goalWeight.toFixed(1)} kg`;
-      renderHoy(); renderMeals(); renderRecipes(); renderProgress(); renderScanHistory(); renderLabs();
+      renderHoy(); renderMeals(); renderRecipes(); renderShopping(); renderProgress(); renderScanHistory(); renderLabs();
       document.getElementById('syncBadge').textContent = 'Guardado ✓';
     }
   } catch { document.getElementById('syncBadge').textContent = 'Local'; }
 }
+
+
+async function manualSync() {
+  if (!state.currentUserId) return;
+  toast('Sincronizando datos...');
+  await syncFromServer();
+  toast('Datos actualizados ✓');
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.currentUserId) {
+    syncFromServer();
+  }
+});
 
 window.app = {
   selectLoginUser, backToUsers, pressPin, backspacePin, logoutUser,
   toggleQuickTheme, previewFontSize, switchTab, switchSubTab, openRescueModal, closeRescueModal, setRescueTab,
   printDoctorReport, addWater, toggleHabit, setInflamacion, toggleTransito,
   openMealSheet, closeMealSheet, switchMealModalTab, renderMealRecipePicker, pickRecipeForMeal,
-  estimateMealWithAI, addMealManual, quickLogRecipeByIdx, removeMealLocal,
+  estimateMealWithAI, quickSaveMealWithAI, toggleManualMealFields, dismissGuide, addMealManual, quickLogRecipeByIdx, removeMealLocal,
   openRecipeDetailByIdx, closeRecipeDetail,
   generateWeeklyReport, setScanMode, handleImageSelected, setRecipeCat,
   toggleMenuRecipe, buildShoppingFromMenu, openChefModal, closeChefModal,
   generateAiRecipe, savePendingAiRecipe, setSemaforoCat, renderSemaforo,
   updateBudget, updateItemPrice, toggleShop, removeShopItem, addCustomShopItem,
   resetShopping, saveShoppingLog, setActiveChart, saveWeight, saveLab,
-  openSettings, closeSettings, saveSettings
+  openSettings, closeSettings, saveSettings, manualSync
 };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');

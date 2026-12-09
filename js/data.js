@@ -308,3 +308,15 @@ export const LAB_REFS = {
   ast: { label: 'Hígado (AST / TGO)', unit: 'U/L', okMax: 40, warnMax: 60 },
   hba1c: { label: 'Hemoglobina (HbA1c)', unit: '%', okMax: 5.6, warnMax: 6.4 }
 };
+
+
+export const QUICK_MEALS = [
+  { icon: '🥣', title: 'Yogur griego con papaya y chía', cat: 'Desayuno', kcal: 340, prot: 22 },
+  { icon: '🍳', title: '2 huevos + 2 claras con nopales', cat: 'Desayuno', kcal: 310, prot: 26 },
+  { icon: '🍲', title: 'Pollo de mi Batch + arroz + verdura', cat: 'Comida', kcal: 480, prot: 44 },
+  { icon: '🥗', title: 'Pechuga asada con ensalada/verdura', cat: 'Comida', kcal: 420, prot: 42 },
+  { icon: '🧀', title: 'Queso panela asado + nopales + aguacate', cat: 'Cena', kcal: 330, prot: 24 },
+  { icon: '🍎', title: '1 Manzana o pera', cat: 'Colación', kcal: 95, prot: 1 },
+  { icon: '🥒', title: 'Pepino o jícama con limón', cat: 'Colación', kcal: 45, prot: 1 },
+  { icon: '🥜', title: '10 almendras o nueces naturales', cat: 'Colación', kcal: 85, prot: 3 }
+];
