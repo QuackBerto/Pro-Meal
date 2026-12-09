@@ -32,7 +32,8 @@ const state = {
   activeRecipeDetail: null,
   currentTab: 'hoy',
   lastBackPress: 0,
-  shopSyncTimer: null
+  shopSyncTimer: null,
+  lastScanBase64: null
 };
 
 function uKey(suffix) { return `nutri_${state.currentUserId}_${suffix}`; }
@@ -595,9 +596,7 @@ async function removeMealLocal(idx) {
   const removed = state.mealsToday[idx];
   state.mealsToday.splice(idx, 1);
   localStorage.setItem(uKey('meals_today'), JSON.stringify(state.mealsToday));
-  const recents = JSON.parse(localStorage.getItem(uKey('recent_meals')) || '[]').filter(x => x.alimento !== entry.alimento);
-  recents.unshift({ momento: entry.momento, alimento: entry.alimento, kcal: entry.kcal, prot: entry.prot });
-  localStorage.setItem(uKey('recent_meals'), JSON.stringify(recents.slice(0, 8)));
+
   renderMeals();
   if (state.gasUrl && removed) {
     try {
@@ -715,7 +714,7 @@ function handleImageSelected(e) {
     const img = new Image();
     img.onload = () => {
       const canvas = document.createElement('canvas');
-      const maxDim = 1024;
+      const maxDim = 800;
       let w = img.width, h = img.height;
       if (w > maxDim || h > maxDim) {
         if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
@@ -723,49 +722,99 @@ function handleImageSelected(e) {
       }
       canvas.width = w; canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
       document.getElementById('scanPreviewImg').src = dataUrl;
       document.getElementById('scanPreviewImg').classList.remove('hidden');
       document.getElementById('scanPlaceholder').classList.add('hidden');
-      analyzeWithGemini(dataUrl.split(',')[1]);
+      state.lastScanBase64 = dataUrl.split(',')[1];
+      const retryBtn = document.getElementById('retryScanBtn');
+      if (retryBtn) retryBtn.classList.remove('hidden');
+      analyzeWithGemini(state.lastScanBase64);
     };
+    img.onerror = () => toast('No se pudo leer esa imagen. Intenta con otra foto.');
     img.src = ev.target.result;
   };
   reader.readAsDataURL(file);
+  e.target.value = '';
+}
+
+function retryLastScan() {
+  if (!state.lastScanBase64) return toast('Primero toma o sube una foto');
+  analyzeWithGemini(state.lastScanBase64);
 }
 
 async function analyzeWithGemini(base64) {
+  if (!state.gasUrl) return toast('Falta configurar el enlace /exec en Ajustes');
   const laser = document.getElementById('scanLaser');
   const box = document.getElementById('scanResultBox');
+  const retryBtn = document.getElementById('retryScanBtn');
   laser.classList.remove('hidden');
   box.classList.add('hidden');
+  if (retryBtn) { retryBtn.disabled = true; retryBtn.textContent = 'Analizando foto...'; }
+
   try {
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'scanImage', userId: state.currentUserId, imageBase64: base64, mimeType: 'image/jpeg', mode: state.scanMode })
     });
-    const data = await res.json();
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch {}
     laser.classList.add('hidden');
-    if (data.status !== 'ok') return toast('Error: ' + (data.message || 'No se pudo analizar'));
+
+    if (!data || data.status !== 'ok' || !data.result) {
+      const errMsg = (data && data.message) ? data.message : 'La IA no respondió bien. Intenta de nuevo.';
+      box.innerHTML = `
+        <div class="space-y-3 text-left">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-bold text-base text-rose-400">⚠️ No se pudo analizar</h3>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400">Error</span>
+          </div>
+          <p class="text-xs text-muted leading-relaxed">${errMsg}</p>
+          <button onclick="window.app.retryLastScan()" class="pressable w-full btn-primary font-bold text-sm py-3 rounded-xl">🔄 Reintentar sin tomar otra foto</button>
+        </div>`;
+      box.classList.remove('hidden');
+      return;
+    }
+
     const r = data.result;
+    const kcal = Number(r.kcal) || 0;
+    const prot = Number(r.prot) || 0;
     const colors = {
       VERDE: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35',
       AMARILLO: 'bg-amber-500/15 text-amber-400 border-amber-500/35',
       ROJO: 'bg-rose-500/15 text-rose-400 border-rose-500/35'
     };
+    const safeTitle = String(r.producto || 'Platillo escaneado').replace(/'/g, "\\'");
     box.innerHTML = `
       <div class="flex items-center justify-between gap-2"><h3 class="font-bold text-base text-main">${r.producto}</h3><span class="px-3 py-1 rounded-full text-xs font-bold border ${colors[r.veredicto] || colors.AMARILLO}">${r.veredicto}</span></div>
+      ${kcal > 0 ? `<div class="grid grid-cols-2 gap-2 text-center"><div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Calorías aprox.</span><strong class="text-base text-sky-400">${kcal} cal</strong></div><div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Proteína aprox.</span><strong class="text-base text-emerald-400">${prot} g</strong></div></div>` : ''}
       <p class="text-sm text-main leading-relaxed">${r.resumen}</p>
       ${r.alertas && r.alertas.length ? `<div class="flex flex-wrap gap-1.5">${r.alertas.map(a => `<span class="text-xs px-2.5 py-1 rounded-lg card-soft text-main">${a}</span>`).join('')}</div>` : ''}
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
         <div class="card-soft p-3"><span class="text-muted block mb-0.5">Recomendación</span><strong class="text-main">${r.porcion}</strong></div>
         <div class="card-soft p-3"><span class="text-muted block mb-0.5">Alternativa</span><strong class="text-sky-400">${r.sustituto}</strong></div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        ${kcal > 0 ? `<button onclick="window.app.pickRecipeForMeal('${safeTitle}','Comida',${kcal},${prot})" class="pressable flex-1 btn-emerald font-bold text-xs sm:text-sm py-3 rounded-xl">+ Guardar en Hoy (${kcal} cal)</button>` : ''}
+        <button onclick="window.app.retryLastScan()" class="pressable px-4 py-3 rounded-xl card-soft text-main font-bold text-xs">🔄 Reanalizar</button>
       </div>`;
     box.classList.remove('hidden');
     state.escaneos.unshift({ fecha: 'Ahora', modo: state.scanMode, ...r });
     localStorage.setItem(uKey('escaneos'), JSON.stringify(state.escaneos.slice(0, 15)));
     renderScanHistory();
-  } catch { laser.classList.add('hidden'); toast('Error de conexión'); }
+  } catch (err) {
+    laser.classList.add('hidden');
+    box.innerHTML = `
+      <div class="space-y-3 text-left">
+        <h3 class="font-bold text-base text-rose-400">⚠️ Error de conexión</h3>
+        <p class="text-xs text-muted">No se pudo conectar con el servidor de IA. Tu foto sigue guardada arriba.</p>
+        <button onclick="window.app.retryLastScan()" class="pressable w-full btn-primary font-bold text-sm py-3 rounded-xl">🔄 Reintentar sin tomar otra foto</button>
+      </div>`;
+    box.classList.remove('hidden');
+  } finally {
+    if (retryBtn) { retryBtn.disabled = false; retryBtn.textContent = '🔄 Reintentar con esta misma foto'; }
+  }
 }
 
 function renderScanHistory() {
@@ -1224,9 +1273,7 @@ async function syncFromServer() {
       localStorage.setItem(uKey('hoy'), JSON.stringify(state.hoy));
       localStorage.setItem(uKey('diario_hist'), JSON.stringify(state.diarioHist));
       localStorage.setItem(uKey('meals_today'), JSON.stringify(state.mealsToday));
-  const recents = JSON.parse(localStorage.getItem(uKey('recent_meals')) || '[]').filter(x => x.alimento !== entry.alimento);
-  recents.unshift({ momento: entry.momento, alimento: entry.alimento, kcal: entry.kcal, prot: entry.prot });
-  localStorage.setItem(uKey('recent_meals'), JSON.stringify(recents.slice(0, 8)));
+
       localStorage.setItem(uKey('progreso'), JSON.stringify(state.progreso));
       localStorage.setItem(uKey('escaneos'), JSON.stringify(state.escaneos));
       localStorage.setItem('nutri_custom_recipes', JSON.stringify(state.customRecipes));
@@ -1263,7 +1310,7 @@ window.app = {
   openMealSheet, closeMealSheet, switchMealModalTab, renderMealRecipePicker, pickRecipeForMeal,
   estimateMealWithAI, quickSaveMealWithAI, toggleManualMealFields, dismissGuide, addMealManual, quickLogRecipeByIdx, removeMealLocal,
   openRecipeDetailByIdx, closeRecipeDetail,
-  generateWeeklyReport, setScanMode, handleImageSelected, setRecipeCat,
+  generateWeeklyReport, setScanMode, handleImageSelected, retryLastScan, setRecipeCat,
   toggleMenuRecipe, buildShoppingFromMenu, openChefModal, closeChefModal,
   generateAiRecipe, savePendingAiRecipe, setSemaforoCat, renderSemaforo,
   updateBudget, updateItemPrice, toggleShop, removeShopItem, addCustomShopItem,
