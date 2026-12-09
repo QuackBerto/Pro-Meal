@@ -257,14 +257,43 @@ export const RECIPES = [
 ];
 
 export const SEMAFORO = [
-  { cat: 'ROJO', name: 'Refrescos, jugos y aguas dulces', desc: 'Acumulan grasa en el hígado muy rápido.' },
-  { cat: 'ROJO', name: 'Pan blanco, bolillo y pan dulce', desc: 'Harinas refinadas que estriñen e inflaman.' },
-  { cat: 'ROJO', name: 'Consomé en polvo, jamón y salchicha', desc: 'Tienen muchísima sal escondida y retienen líquidos.' },
-  { cat: 'ROJO', name: 'Chicles o barras con Sorbitol o Maltitol', desc: 'Producen gases e inflamación intestinal.' },
-  { cat: 'ROJO', name: 'Frituras, empanizados y alcohol', desc: 'Sobrecargan el hígado y frenan la pérdida de peso.' },
+  // --- ROJO: EVITAR (Bebidas) ---
+  { cat: 'ROJO', name: 'Refrescos y bebidas con gas', desc: 'Fructosa que se vuelve grasa en el hígado; las versiones light o con gas también pueden inflamarte.' },
+  { cat: 'ROJO', name: 'Jugos (de caja o naturales exprimidos)', desc: 'Al exprimir la fruta pierdes la fibra y queda pura azúcar líquida directa al hígado.' },
+  { cat: 'ROJO', name: 'Aguas frescas endulzadas y tés embotellados', desc: 'Horchata, jamaica o tamarindo comprados suelen tener altísima azúcar añadida.' },
+  { cat: 'ROJO', name: 'Cafés preparados, frappés y bebidas energéticas', desc: 'Jarabes, cremas saborizadas, Gatorade/Powerade sin ejercicio intenso y energéticas.' },
+  { cat: 'ROJO', name: 'Alcohol de cualquier tipo', desc: 'Cerveza (incluso light), destilados y cocteles; frena la quema de grasa y daña el hígado.' },
+
+  // --- ROJO: EVITAR (Harinas y estreñimiento) ---
+  { cat: 'ROJO', name: 'Pan de todo tipo (bolillo, pan dulce, pan de caja)', desc: 'Harinas refinadas que estriñen e inflaman; muchos "integrales" comerciales traen azúcar y colorante.' },
+  { cat: 'ROJO', name: 'Galletas, botanas horneadas y barritas', desc: 'Galletas dulces o saladas (Ritz, Saladitas, Habaneras) y barritas comerciales de granola.' },
+  { cat: 'ROJO', name: 'Antojitos de masa frita o muy densa', desc: 'Tamales, gorditas, sopes fritos, quesadillas fritas, chilaquiles fritos y empanadas.' },
+  { cat: 'ROJO', name: 'Pastas blancas, pizza y cereales de caja', desc: 'Disparan la glucosa, aportan poca fibra real y favorecen el estreñimiento.' },
+
+  // --- ROJO: EVITAR (Sodio escondido) ---
+  { cat: 'ROJO', name: 'Consomé en polvo/cubitos y sales saborizadas', desc: 'Sodio escondido en exceso (consomé de pollo/res, ablandadores, sal de ajo o cebolla).' },
+  { cat: 'ROJO', name: 'Salsas y aderezos embotellados', desc: 'Soya, Maggi, inglesa, Valentina, catsup, BBQ, teriyaki, ranch, césar y mil islas.' },
+  { cat: 'ROJO', name: 'Embutidos y carnes frías', desc: 'Jamón (aun de pavo), salchicha, tocino, chorizo, longaniza, salami y pepperoni.' },
+  { cat: 'ROJO', name: 'Comida instantánea y enlatados en salmuera', desc: 'Sopas de vaso, purés instantáneos, verduras en lata con sal, aceitunas y exceso de chiles en vinagre.' },
+  { cat: 'ROJO', name: 'Quesos salados o grasosos y crema ácida', desc: 'Queso amarillo/americano, manchego, chihuahua, gouda, cotija, añejo y crema comercial.' },
+
+  // --- ROJO: EVITAR (Grasas pesadas y carnes) ---
+  { cat: 'ROJO', name: 'Carnes rojas grasosas', desc: 'Suadero, carnitas, chicharrón, costilla, barbacoa con grasa y cortes muy marmoleados.' },
+  { cat: 'ROJO', name: 'Frituras, empanizados, capeados y botanas', desc: 'Milanesas fritas, chiles capeados, alitas fritas, papas fritas, totopos y cacahuates japoneses/enchilados.' },
+  { cat: 'ROJO', name: 'Grasas procesadas y mayonesa comercial', desc: 'Manteca de cerdo, margarina, mantequilla en exceso y aceites vegetales reutilizados.' },
+
+  // --- ROJO: EVITAR (Trampas "sin azúcar" y gases) ---
+  { cat: 'ROJO', name: 'Polialcoholes: Sorbitol, Maltitol, Manitol, Xilitol', desc: 'Comunes en chicles, mentas y productos "sin azúcar"; fermentan rápido y causan gases fuertes.' },
+  { cat: 'ROJO', name: 'Lácteos enteros y azucarados', desc: 'Leche entera, yogures de sabores o bebibles, malteadas, helados y postres lácteos.' },
+  { cat: 'ROJO', name: 'Azúcares disfrazados en etiquetas', desc: 'Jarabe de maíz de alta fructosa, maltodextrina, dextrosa, miel en exceso, cajeta, mermelada y lechera.' },
+  { cat: 'ROJO', name: 'Brócoli, coliflor o col crudos (si hay inflamación)', desc: 'Mejor evitarlos crudos cuando amaneces inflamado; y siempre remoja frijoles/lentejas 8h antes.' },
+
+  // --- AMARILLO: CON MEDIDA ---
   { cat: 'AMARILLO', name: 'Carne roja sin grasa (bistec/arrachera)', desc: 'Máximo 1 vez por semana en porción moderada.' },
   { cat: 'AMARILLO', name: 'Arroz blanco o papa cocida', desc: 'Medir a ¾ de taza cocida por comida.' },
   { cat: 'AMARILLO', name: 'Tortillas de maíz', desc: '1 a 2 piezas por comida; mucho mejor que el pan.' },
+
+  // --- VERDE: RECOMENDADOS ---
   { cat: 'VERDE', name: 'Pollo, pescado blanco, huevo y panela', desc: 'Proteínas diarias para cuidar tu músculo y saciarte.' },
   { cat: 'VERDE', name: 'Papaya, manzana, frutos rojos, chía y linaza', desc: 'Fibra suave que ayuda al estreñimiento.' },
   { cat: 'VERDE', name: 'Calabaza, chayote, nopales, espinaca y champiñón', desc: 'Mejor cocidas o al vapor para no inflamarte.' },
