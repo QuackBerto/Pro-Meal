@@ -1,12 +1,12 @@
-const CACHE_NAME = 'nutriplan-v8.2';
+const CACHE_NAME = 'nutriplan-v8.3';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/styles.css',
+  './css/styles.css?v=8.3',
   './js/data.js',
   './js/charts.js',
-  './js/app.js'
+  './js/app.js?v=8.3'
 ];
 
 self.addEventListener('install', e => {
@@ -25,5 +25,11 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+  e.respondWith(
+    fetch(e.request).then(res => {
+      const clone = res.clone();
+      caches.open(CACHE_NAME).then(c => c.put(e.request, clone));
+      return res;
+    }).catch(() => caches.match(e.request))
+  );
 });
