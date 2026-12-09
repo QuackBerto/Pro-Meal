@@ -1,9 +1,9 @@
-// Datos base de NutriPlan Pro v7 (Recetario Batch Cooking 3-5 días + Fotos Reales)
+// Datos base de NutriPlan Pro v8
 export const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzaNefAA9szElDITz1Im4eS6RmlrbGv9sbC6gm3_flGa9aG_yYLmSJGJs3BJFbgKX9QOg/exec';
 
 export const DEFAULT_USERS = [
-  { id: 'u1', name: 'Usuario 1', pin: '1234', kcalGoal: 2100, waterGoal: 3000, startWeight: 98, goalWeight: 88, theme: 'dark', fontSize: 'normal' },
-  { id: 'u2', name: 'Usuario 2', pin: '5678', kcalGoal: 1800, waterGoal: 2500, startWeight: 75, goalWeight: 68, theme: 'light', fontSize: 'large' }
+  { id: 'u1', name: 'Usuario 1', pin: '1234', kcalGoal: 2100, waterGoal: 3000, startWeight: 98, goalWeight: 88, theme: 'dark', fontSize: 'compact' },
+  { id: 'u2', name: 'Usuario 2', pin: '5678', kcalGoal: 1800, waterGoal: 2500, startWeight: 75, goalWeight: 68, theme: 'light', fontSize: 'normal' }
 ];
 
 export const HABITS = [
@@ -74,7 +74,6 @@ export const BASE_SHOPPING_CATALOG = [
 ];
 
 export const RECIPES = [
-  // --- DESAYUNOS ---
   {
     id: 'r1', cat: 'Desayuno', title: 'Bowl de Yogur Griego, Papaya y Chía',
     time: '5 min', kcal: 340, prot: 22, fibra: 9, tag: 'Anti-estreñimiento', icon: '🥣',
@@ -86,7 +85,7 @@ export const RECIPES = [
     steps: ['El domingo hidrata la chía en un frasco con agua y pica la papaya.', 'Cada mañana sirve 1 taza de yogur, 3 cdas de avena, canela, papaya y 1 cda de gel de chía.']
   },
   {
-    id: 'r2', cat: 'Desayuno', title: 'Avena Nocturna (Overnight Oats) Manzana y Linaza',
+    id: 'r2', cat: 'Desayuno', title: 'Avena Nocturna Manzana y Linaza',
     time: '10 min', kcal: 360, prot: 18, fibra: 10, tag: '4 frascos listos', icon: '🍎',
     days: 'Rinde 4 días', perDay: '1 frasco individual (350 ml)',
     storage: 'Se conserva perfecto 4 días en refrigeración bien tapado. Solo abres y comes frío.',
@@ -98,7 +97,7 @@ export const RECIPES = [
   {
     id: 'r3', cat: 'Desayuno', title: 'Huevo a la Mexicana con Nopales Asados',
     time: '12 min', kcal: 310, prot: 26, fibra: 6, tag: 'Al momento', icon: '🍳',
-    days: '1 día (o base 4 días)', perDay: '2 huevos + 2 claras + 1 taza nopales + 1 tortilla',
+    days: 'Base 4 días', perDay: '2 huevos + 2 claras + 1 taza nopales + 1 tortilla',
     storage: 'Cuece 4 tazas de nopales el domingo y guárdalos escurridos en el refri; así solo haces el huevo en 5 minutos.',
     img: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=700&q=80',
     shopIds: ['huevo', 'verduras_vapor', 'jitomate_tomate', 'tortillas'],
@@ -108,7 +107,7 @@ export const RECIPES = [
   {
     id: 'r4', cat: 'Desayuno', title: 'Licuado Verde Proteico Desinflamatorio',
     time: '5 min', kcal: 290, prot: 20, fibra: 8, tag: 'Rápido', icon: '🥤',
-    days: 'Bolsitas para 5 días', perDay: '1 vaso grande (450 ml)',
+    days: 'Bolsas 5 días', perDay: '1 vaso grande (450 ml)',
     storage: 'Arma 5 bolsitas en el congelador con espinaca, pepino y manzana. Cada mañana solo licúas con yogur y agua.',
     img: 'https://images.unsplash.com/photo-1610970881699-44a5587cabec?auto=format&fit=crop&w=700&q=80',
     shopIds: ['yogur', 'espinaca_champi', 'papaya', 'avena_chia', 'basicos_sabor'],
@@ -125,10 +124,8 @@ export const RECIPES = [
     ing: ['1 taza avena molida (para 2 días)', '1 plátano maduro', '2 huevos + 4 claras', '1 cdita polvo para hornear y canela', 'Frutos rojos frescos para servir'],
     steps: ['Licúa avena, plátano, huevos, claras, canela y polvo para hornear.', 'Cocina en sartén antiadherente a fuego bajo 2 min por lado y sirve con frutos rojos.']
   },
-
-  // --- COMIDAS (ENFOCADAS EN BATCH COOKING 4 A 5 DÍAS) ---
   {
-    id: 'r6', cat: 'Comida', title: 'Pollo Deshebrado en Salsa Casera (Meal Prep 4 Días)',
+    id: 'r6', cat: 'Comida', title: 'Pollo Deshebrado en Salsa Casera (4 Días)',
     time: '35 min', kcal: 480, prot: 44, fibra: 6, tag: 'Batch 4 días', icon: '🍲',
     days: 'Rinde 4 días (Lun-Jue)', perDay: '1 tupper: 200g pollo + ¾ taza arroz + 1 taza verdura',
     storage: 'Aguanta perfecto 4 días en refrigeración. Al recalentar en microondas agrega 1 cucharada de agua para que quede jugoso.',
@@ -138,7 +135,7 @@ export const RECIPES = [
     steps: ['Cuece el pollo con cebolla, ajo y laurel; deshebra y reserva 1 taza del caldo.', 'Asa los jitomates con ajo y cebolla; licúa con el caldo y orégano.', 'Guisa el pollo en la salsa 10 min. Reparte en 4 tuppers con ¾ taza de arroz y 1 taza de verdura cocida.']
   },
   {
-    id: 'r7', cat: 'Comida', title: 'Fajitas de Pollo al Limón y Comino (Meal Prep 4 Días)',
+    id: 'r7', cat: 'Comida', title: 'Fajitas de Pollo al Limón y Comino (4 Días)',
     time: '25 min', kcal: 460, prot: 42, fibra: 7, tag: 'Batch 4 días', icon: '🍋',
     days: 'Rinde 4 días (4 tuppers)', perDay: '200g fajitas + 1 taza verdura vapor + ½ taza camote/papa',
     storage: 'Conserva 4 días en refri en contenedores herméticos. El limón mantiene el pollo tierno.',
@@ -148,7 +145,7 @@ export const RECIPES = [
     steps: ['Marina todo el pollo 15 min con limón y especias.', 'Sella en sartén grande por tandas con 2 cditas de aceite de oliva.', 'Divide en 4 tuppers iguales junto con las verduras al vapor y el camote/papa.']
   },
   {
-    id: 'r8', cat: 'Comida', title: 'Pechuga en Salsa Verde con Nopales (Meal Prep 5 Días)',
+    id: 'r8', cat: 'Comida', title: 'Pechuga en Salsa Verde con Nopales (5 Días)',
     time: '30 min', kcal: 490, prot: 44, fibra: 8, tag: 'Batch 5 días', icon: '🫑',
     days: 'Rinde 5 días (Lun-Vie)', perDay: '200g pollo en salsa verde + nopales + 2 tortillas maíz',
     storage: 'Dura 4 días en refri; congela el tupper del día 5 y bájalo al refri el jueves por la noche.',
@@ -159,7 +156,7 @@ export const RECIPES = [
   },
   {
     id: 'r9', cat: 'Comida', title: 'Bowl de Pollo Asado, Lentejas y Chayote (4 Días)',
-    time: '35 min', kcal: 510, prot: 45, fibra: 11, tag: 'Batch 4 días · Fibra', icon: '🥗',
+    time: '35 min', kcal: 510, prot: 45, fibra: 11, tag: 'Batch 4 días', icon: '🥗',
     days: 'Rinde 4 días', perDay: '180g pollo + ¾ taza lentejas + 1 taza chayote + ¼ aguacate',
     storage: 'Guarda pollo, lentejas y chayote juntos hasta 4 días. Agrega el aguacate fresco justo al momento de comer.',
     img: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=700&q=80',
@@ -178,19 +175,17 @@ export const RECIPES = [
     steps: ['Cuece el pollo con ajo y cebolla, retira la espuma/grasa y deshebra.', 'Cuece las verduras y el garbanzo en ese caldo natural con epazote por 15 min.', 'Regresa el pollo y divide en 4 porciones. Sirve con limón y ¼ aguacate.']
   },
   {
-    id: 'r11', cat: 'Comida', title: 'Filete de Pescado Blanco Empapelado con Epazote',
+    id: 'r11', cat: 'Comida', title: 'Filete de Pescado Blanco Empapelado',
     time: '20 min', kcal: 410, prot: 38, fibra: 6, tag: 'Rinde 2 días', icon: '🐟',
-    days: 'Rinde 2 días (ideal Vie-Sáb)', perDay: '200g filete + verduras + ¾ taza arroz cocido',
+    days: 'Rinde 2 días (Vie-Sáb)', perDay: '200g filete + verduras + ¾ taza arroz cocido',
     storage: 'El pescado dura máximo 2 días en refrigeración; es ideal para cocinar el jueves noche o viernes.',
     img: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=700&q=80',
     shopIds: ['pescado', 'verduras_vapor', 'jitomate_tomate', 'basicos_sabor', 'arroz_papa'],
     ing: ['400 g filete tilapia, basa o robalo (2 porciones)', '2 tazas calabaza en rodajas y 1 jitomate', 'Epazote fresco, jugo de 2 limones, ajo y pimienta', '1.5 tazas arroz blanco cocido'],
     steps: ['Arma 2 paquetes en papel aluminio con pescado, verduras, epazote, limón y pimienta.', 'Cocina en comal tapado a fuego medio 12-15 minutos.']
   },
-
-  // --- CENAS ---
   {
-    id: 'r12', cat: 'Cena', title: 'Huevo Revuelto con Espinaca Anti-Inflamatorio',
+    id: 'r12', cat: 'Cena', title: 'Huevo Revuelto con Espinaca',
     time: '10 min', kcal: 310, prot: 23, fibra: 4, tag: 'Digestión ligera', icon: '🥬',
     days: 'Al momento (10 min)', perDay: '2 huevos + 2 claras + espinaca + 1 tortilla',
     storage: 'Ten la espinaca ya lavada y desinfectada en el refri para cocinar esta cena en minutos.',
@@ -229,10 +224,8 @@ export const RECIPES = [
     ing: ['2 huevos + 2 claras', '1 taza champiñones fileteados', '½ taza espinaca y 40 g queso panela rallado', 'Pimienta y orégano'],
     steps: ['Saltea champiñones y espinaca 3 min y retira.', 'Cocina el huevo extendido, rellena con verduras y panela, dobla y sirve.']
   },
-
-  // --- SALSAS ---
   {
-    id: 'r16', cat: 'Salsas', title: 'Salsa Verde Casera Sin Sal (Para 5 Días)',
+    id: 'r16', cat: 'Salsas', title: 'Salsa Verde Casera Sin Sal (5 Días)',
     time: '12 min', kcal: 25, prot: 1, fibra: 2, tag: 'Frasco 5 días', icon: '🌶️',
     days: 'Rinde 5 días', perDay: '2 a 3 cucharadas por comida',
     storage: 'En frasco de vidrio cerrado dura 5 a 6 días en refrigeración.',
@@ -242,7 +235,7 @@ export const RECIPES = [
     steps: ['Hierve los tomates 6 min sin que se revienten.', 'Licúa con ajo, cebolla, cilantro, comino y limón (el ácido sustituye la sal).']
   },
   {
-    id: 'r17', cat: 'Salsas', title: 'Salsa Roja Asada de Comal Sin Sal (5 Días)',
+    id: 'r17', cat: 'Salsas', title: 'Salsa Roja Asada Sin Sal (5 Días)',
     time: '15 min', kcal: 30, prot: 1, fibra: 2, tag: 'Frasco 5 días', icon: '🍅',
     days: 'Rinde 5 días', perDay: '2 a 3 cucharadas por comida',
     storage: 'Dura 5 días en frasco de vidrio en el refrigerador.',
@@ -252,7 +245,7 @@ export const RECIPES = [
     steps: ['Asa los jitomates, cebolla y ajos en comal.', 'Pela los ajos y licúa en pulsos cortos con orégano, pimienta y limón.']
   },
   {
-    id: 'r18', cat: 'Salsas', title: 'Mezcla de Especias "Cero Sal" (Todo el Mes)',
+    id: 'r18', cat: 'Salsas', title: 'Mezcla de Especias "Cero Sal"',
     time: '3 min', kcal: 0, prot: 0, fibra: 0, tag: 'Rinde 1 mes', icon: '🧂',
     days: 'Rinde 30 días', perDay: 'Al gusto en pollo, huevo y verduras',
     storage: 'Mantén en un frasco de vidrio seco lejos de la estufa.',

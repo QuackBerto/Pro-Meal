@@ -7,7 +7,7 @@ function loadDefaultShopping() {
 
 const state = {
   gasUrl: localStorage.getItem('nutri_gas_url') || DEFAULT_GAS_URL,
-  users: JSON.parse(localStorage.getItem('nutri_users_v7') || 'null') || DEFAULT_USERS,
+  users: JSON.parse(localStorage.getItem('nutri_users_v8') || 'null') || DEFAULT_USERS,
   currentUserId: null,
   selectedLoginUserId: null,
   pinBuffer: '',
@@ -19,14 +19,14 @@ const state = {
   customRecipes: JSON.parse(localStorage.getItem('nutri_custom_recipes') || '[]'),
   labs: [],
   superBudget: Number(localStorage.getItem('nutri_super_budget')) || 950,
-  shoppingItems: JSON.parse(localStorage.getItem('nutri_shopping_v7') || 'null') || loadDefaultShopping(),
+  shoppingItems: JSON.parse(localStorage.getItem('nutri_shopping_v8') || 'null') || loadDefaultShopping(),
   selectedMenuIds: JSON.parse(localStorage.getItem('nutri_menu_ids') || '["r1","r6","r12","r16"]'),
   recipeCat: 'Todo',
   semaforoCat: 'ROJO',
   scanMode: 'label',
   activeChart: 'peso',
   rescueTab: 'hambre',
-  mealModalTab: 'recipe', // Por defecto permite elegir del recetario o escribir
+  mealModalTab: 'recipe',
   pendingAiRecipe: null,
   renderedRecipes: [],
   activeRecipeDetail: null
@@ -36,10 +36,10 @@ function uKey(suffix) { return `nutri_${state.currentUserId}_${suffix}`; }
 function getCurrentUser() { return state.users.find(u => u.id === state.currentUserId) || state.users[0]; }
 function getAllRecipes() { return [...state.customRecipes, ...RECIPES]; }
 
-// --- TEMA OSCURO/CLARO Y TAMAÑO DE LETRA ---
+// --- TEMA OSCURO/CLARO Y ESCALA DE PANTALLA / LETRA ---
 function applyAppearance(theme, fontSize) {
   const t = theme || 'dark';
-  const f = fontSize || 'normal';
+  const f = fontSize || 'compact';
   document.documentElement.setAttribute('data-theme', t);
   document.documentElement.setAttribute('data-font', f);
   const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -53,8 +53,31 @@ function applyAppearance(theme, fontSize) {
 function toggleQuickTheme() {
   const u = getCurrentUser();
   u.theme = (u.theme || 'dark') === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('nutri_users_v7', JSON.stringify(state.users));
+  localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
   applyAppearance(u.theme, u.fontSize);
+}
+
+function previewFontSize(size) {
+  const sel = document.getElementById('profFont');
+  if (sel) sel.value = size;
+  const u = getCurrentUser();
+  u.fontSize = size;
+  applyAppearance(document.getElementById('profTheme')?.value || u.theme || 'dark', size);
+  renderFontScaleButtons(size);
+}
+
+function renderFontScaleButtons(activeSize) {
+  const box = document.getElementById('fontScaleBtns');
+  if (!box) return;
+  const opts = [
+    { id: 'xs', label: 'Pequeña' },
+    { id: 'compact', label: 'iPhone' },
+    { id: 'normal', label: 'Normal' },
+    { id: 'large', label: 'Grande' }
+  ];
+  box.innerHTML = opts.map(o => `
+    <button type="button" onclick="window.app.previewFontSize('${o.id}')" class="pressable py-2.5 px-1 rounded-xl text-xs font-bold ${activeSize === o.id ? 'btn-primary' : 'card-soft text-muted'}">${o.label}</button>
+  `).join('');
 }
 
 let toastTimer = null;
@@ -66,16 +89,16 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
 }
 
-// --- PANTALLA DE PERFILES + PIN ---
+// --- PERFILES + PIN ---
 function renderUserSelect() {
   document.getElementById('userCards').innerHTML = state.users.map((u, idx) => `
-    <button onclick="window.app.selectLoginUser('${u.id}')" class="pressable card card-hover p-6 flex flex-col items-center gap-3 text-center">
-      <div class="w-16 h-16 rounded-2xl bg-gradient-to-br ${idx === 0 ? 'from-sky-400 to-blue-600' : 'from-emerald-400 to-teal-600'} shadow-lg flex items-center justify-center text-2xl font-extrabold text-white">
+    <button onclick="window.app.selectLoginUser('${u.id}')" class="pressable card card-hover p-5 flex flex-col items-center gap-3 text-center">
+      <div class="w-14 h-14 rounded-2xl bg-gradient-to-br ${idx === 0 ? 'from-sky-400 to-blue-600' : 'from-emerald-400 to-teal-600'} shadow-lg flex items-center justify-center text-2xl font-extrabold text-white">
         ${u.name.charAt(0).toUpperCase()}
       </div>
       <div>
         <div class="text-base font-bold text-main">${u.name}</div>
-        <div class="text-xs text-muted mt-0.5 tabular-nums">Meta: ${u.kcalGoal} calorías</div>
+        <div class="text-xs text-muted mt-0.5 tabular-nums">Meta: ${u.kcalGoal} cal</div>
       </div>
     </button>
   `).join('');
@@ -130,7 +153,7 @@ function loginSuccess(userId) {
   state.currentUserId = userId;
   loadUserLocalData();
   const u = getCurrentUser();
-  applyAppearance(u.theme || 'dark', u.fontSize || 'normal');
+  applyAppearance(u.theme || 'dark', u.fontSize || 'compact');
 
   document.getElementById('lockScreen').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
@@ -261,7 +284,7 @@ function printDoctorReport() {
   window.print();
 }
 
-// --- MODAL REGISTRAR COMIDA (ELEGIR DEL RECETARIO O ESCRIBIR/IA) ---
+// --- REGISTRAR COMIDA (RECETARIO O MANUAL/IA) ---
 function openMealSheet(defaultTab) {
   state.mealModalTab = defaultTab || 'recipe';
   document.getElementById('mealSheet').classList.remove('hidden');
@@ -287,7 +310,7 @@ function renderMealRecipePicker() {
     el.innerHTML = '<p class="text-xs text-muted text-center py-6">No se encontraron recetas con ese nombre.</p>';
     return;
   }
-  el.innerHTML = list.map((r, i) => `
+  el.innerHTML = list.map(r => `
     <div class="card-soft p-2.5 flex items-center gap-3">
       <div class="w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-slate-800 flex items-center justify-center">
         ${r.img ? `<img src="${r.img}" alt="${r.title}" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : `<span class="text-xl">${r.icon || '🍲'}</span>`}
@@ -346,12 +369,12 @@ function renderMeals() {
   }
 
   list.innerHTML = state.mealsToday.map((m, idx) => `
-    <div class="card-soft p-3.5 flex items-center justify-between gap-3">
+    <div class="card-soft p-3 flex items-center justify-between gap-2.5">
       <div class="min-w-0">
         <div class="text-sm font-semibold text-main truncate">${m.alimento}</div>
         <div class="text-xs text-muted mt-0.5">${m.momento} · ${m.hora || ''} · <span class="text-emerald-400 font-medium">${m.prot}g prot</span></div>
       </div>
-      <div class="flex items-center gap-2.5 shrink-0">
+      <div class="flex items-center gap-2 shrink-0">
         <span class="text-sm font-bold text-main tabular-nums">${m.kcal} <span class="text-[11px] font-normal text-muted">cal</span></span>
         <button onclick="window.app.removeMealLocal(${idx})" class="w-7 h-7 rounded-full card text-muted hover:text-rose-500 flex items-center justify-center text-xs">✕</button>
       </div>
@@ -432,14 +455,14 @@ function renderHoy() {
     const done = state.hoy[h.key];
     return `
       <button onclick="window.app.toggleHabit('${h.key}')" class="pressable w-full p-3.5 rounded-2xl flex items-center justify-between text-left border transition ${done ? 'bg-emerald-500/15 border-emerald-500/35' : 'card-soft'}">
-        <div class="flex items-center gap-3">
-          <span class="text-xl">${h.icon}</span>
-          <div>
-            <div class="text-sm font-semibold ${done ? 'text-emerald-400 line-through' : 'text-main'}">${h.label}</div>
-            <div class="text-xs text-muted">${h.sub}</div>
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="text-xl shrink-0">${h.icon}</span>
+          <div class="min-w-0">
+            <div class="text-sm font-semibold truncate ${done ? 'text-emerald-400 line-through' : 'text-main'}">${h.label}</div>
+            <div class="text-xs text-muted truncate">${h.sub}</div>
           </div>
         </div>
-        <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${done ? 'bg-emerald-500 text-white' : 'border-2 border-slate-400/40'}">${done ? '✓' : ''}</div>
+        <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ml-2 ${done ? 'bg-emerald-500 text-white' : 'border-2 border-slate-400/40'}">${done ? '✓' : ''}</div>
       </button>`;
   }).join('');
 
@@ -583,7 +606,7 @@ function renderScanHistory() {
   }).join('');
 }
 
-// --- RECETARIO VISUAL CON FOTOS + MODAL DE DETALLE (BATCH COOKING) ---
+// --- RECETARIO VISUAL + BATCH COOKING ---
 function setRecipeCat(cat) { state.recipeCat = cat; renderRecipes(); }
 function toggleMenuRecipe(id, ev) {
   if (ev) ev.stopPropagation();
@@ -628,19 +651,17 @@ function renderRecipes() {
     return `
       <div onclick="window.app.openRecipeDetailByIdx(${idx})" class="card card-hover overflow-hidden cursor-pointer flex flex-col">
         <div class="relative h-40 w-full bg-gradient-to-br ${theme.grad} overflow-hidden">
-          ${r.img ? `<img src="${r.img}" alt="${r.title}" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" onerror="this.style.display='none'" />` : ''}
+          ${r.img ? `<img src="${r.img}" alt="${r.title}" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
           <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent"></div>
           <div class="absolute top-3 left-3 flex gap-1.5">
             <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/60 backdrop-blur-md text-white">${r.days || r.tag}</span>
           </div>
-          <div class="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2">
-            <div>
-              <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300">${r.cat} · ${r.time}</span>
-              <h3 class="text-sm sm:text-base font-extrabold text-white leading-tight drop-shadow">${r.title}</h3>
-            </div>
+          <div class="absolute bottom-3 left-3 right-3">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-sky-300">${r.cat} · ${r.time}</span>
+            <h3 class="text-sm sm:text-base font-extrabold text-white leading-tight drop-shadow">${r.title}</h3>
           </div>
         </div>
-        <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+        <div class="p-3.5 flex-1 flex flex-col justify-between gap-3">
           <div class="flex items-center justify-between text-xs text-muted">
             <span><strong class="text-main">${r.kcal}</strong> cal · <strong class="text-emerald-400">${r.prot}g</strong> prot</span>
             <span class="text-sky-400 font-bold">Ver receta →</span>
@@ -661,50 +682,36 @@ function openRecipeDetailByIdx(idx) {
   const inMenu = r.id && state.selectedMenuIds.includes(r.id);
 
   document.getElementById('recipeDetailBody').innerHTML = `
-    <div class="relative h-48 -mx-5 -mt-4 sm:-mx-6 sm:-mt-6 mb-4 overflow-hidden rounded-t-[26px] bg-slate-900">
+    <div class="relative h-48 -mx-4 -mt-4 sm:-mx-6 sm:-mt-6 mb-4 overflow-hidden rounded-t-[26px] bg-slate-900">
       ${r.img ? `<img src="${r.img}" alt="${r.title}" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
       <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/30 to-transparent"></div>
       <button onclick="window.app.closeRecipeDetail()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md text-white font-bold text-sm">✕</button>
-      <div class="absolute bottom-4 left-5 right-5">
+      <div class="absolute bottom-4 left-4 right-4">
         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-500 text-white">${r.days || r.cat}</span>
-        <h2 class="text-xl font-extrabold text-white mt-1 leading-tight">${r.title}</h2>
+        <h2 class="text-lg sm:text-xl font-extrabold text-white mt-1 leading-tight">${r.title}</h2>
       </div>
     </div>
-
-    <div class="grid grid-cols-3 gap-2.5 text-center mb-4">
+    <div class="grid grid-cols-3 gap-2 text-center mb-4">
       <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Porción / día</span><strong class="text-sm text-main">${r.kcal} cal</strong></div>
       <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Proteína</span><strong class="text-sm text-emerald-400">${r.prot} g</strong></div>
       <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Fibra</span><strong class="text-sm text-amber-400">${r.fibra || 0} g</strong></div>
     </div>
-
     <div class="p-3.5 rounded-2xl bg-sky-500/10 border border-sky-500/25 space-y-1.5 text-xs mb-4">
       <div><strong class="text-sky-400">🍽️ Porción diaria:</strong> <span class="text-main">${r.perDay || '1 porción individual'}</span></div>
       <div><strong class="text-emerald-400">❄️ Conservación:</strong> <span class="text-main">${r.storage || 'Mantener en recipiente hermético en refrigeración.'}</span></div>
     </div>
-
     <div class="space-y-4 text-sm">
-      <div>
-        <h4 class="font-bold text-main mb-1.5">Ingredientes (${r.days || 'Receta'}):</h4>
-        <ul class="list-disc pl-5 text-muted space-y-1 text-xs sm:text-sm">${(r.ing || []).map(x => `<li>${x}</li>`).join('')}</ul>
-      </div>
-      <div>
-        <h4 class="font-bold text-main mb-1.5">Preparación paso a paso:</h4>
-        <ol class="list-decimal pl-5 text-main space-y-1.5 text-xs sm:text-sm">${(r.steps || []).map(x => `<li>${x}</li>`).join('')}</ol>
-      </div>
+      <div><h4 class="font-bold text-main mb-1.5">Ingredientes (${r.days || 'Receta'}):</h4><ul class="list-disc pl-5 text-muted space-y-1 text-xs sm:text-sm">${(r.ing || []).map(x => `<li>${x}</li>`).join('')}</ul></div>
+      <div><h4 class="font-bold text-main mb-1.5">Preparación paso a paso:</h4><ol class="list-decimal pl-5 text-main space-y-1.5 text-xs sm:text-sm">${(r.steps || []).map(x => `<li>${x}</li>`).join('')}</ol></div>
     </div>
-
     <div class="grid grid-cols-2 gap-2.5 pt-5 mt-4 border-t border-[var(--border)]">
       ${r.kcal ? `<button onclick="window.app.quickLogRecipeByIdx(${idx}, event); window.app.closeRecipeDetail();" class="pressable py-3 rounded-2xl btn-primary text-xs sm:text-sm font-bold">+ Comí hoy (${r.kcal} cal)</button>` : ''}
       ${r.id ? `<button onclick="window.app.toggleMenuRecipe('${r.id}', event)" class="pressable py-3 rounded-2xl text-xs sm:text-sm font-bold ${inMenu ? 'btn-emerald' : 'card-soft text-main'}">${inMenu ? '✓ En mi Súper' : '+ Agregar al Súper'}</button>` : ''}
-    </div>
-  `;
+    </div>`;
   document.getElementById('recipeDetailModal').classList.remove('hidden');
 }
 
-function closeRecipeDetail() {
-  document.getElementById('recipeDetailModal').classList.add('hidden');
-  state.activeRecipeDetail = null;
-}
+function closeRecipeDetail() { document.getElementById('recipeDetailModal').classList.add('hidden'); state.activeRecipeDetail = null; }
 
 async function quickLogRecipeByIdx(idx, ev) {
   if (ev) ev.stopPropagation();
@@ -778,7 +785,7 @@ function renderSemaforo() {
 
 // --- SÚPER + PRECIOS + PRESUPUESTO ---
 function saveShoppingLocal() {
-  localStorage.setItem('nutri_shopping_v7', JSON.stringify(state.shoppingItems));
+  localStorage.setItem('nutri_shopping_v8', JSON.stringify(state.shoppingItems));
   localStorage.setItem('nutri_super_budget', String(state.superBudget));
 }
 function updateBudget(val) { state.superBudget = Math.max(0, Number(val) || 0); saveShoppingLocal(); renderShoppingSummaryOnly(); }
@@ -824,17 +831,17 @@ function renderShoppingSummaryOnly() {
 function renderShopping() {
   renderShoppingSummaryOnly();
   document.getElementById('shoppingList').innerHTML = state.shoppingItems.map((item, idx) => `
-    <div class="card p-3.5 flex items-center gap-3">
+    <div class="card p-3 flex items-center gap-2.5">
       <button onclick="window.app.toggleShop(${idx})" class="pressable w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 ${item.checked ? 'bg-sky-500 text-white font-bold' : 'border-2 border-slate-400/40'}">${item.checked ? '✓' : ''}</button>
       <div class="flex-1 min-w-0 cursor-pointer" onclick="window.app.toggleShop(${idx})">
         <div class="text-sm font-semibold truncate ${item.checked ? 'line-through text-muted' : 'text-main'}">${item.name}</div>
         <div class="text-xs text-muted">${item.cat || 'Básico'}</div>
       </div>
-      <div class="flex items-center card-soft px-2.5 py-1 shrink-0">
+      <div class="flex items-center card-soft px-2 py-1 shrink-0">
         <span class="text-xs text-muted mr-1">$</span>
-        <input type="number" min="0" value="${item.price}" oninput="window.app.updateItemPrice(${idx}, this.value)" class="w-16 !bg-transparent !border-0 text-sm font-bold text-right text-main tabular-nums p-0" />
+        <input type="number" min="0" value="${item.price}" oninput="window.app.updateItemPrice(${idx}, this.value)" class="w-14 !bg-transparent !border-0 text-sm font-bold text-right text-main tabular-nums p-0" />
       </div>
-      <button onclick="window.app.removeShopItem(${idx})" class="w-7 h-7 rounded-full text-muted hover:text-rose-500 text-xs">✕</button>
+      <button onclick="window.app.removeShopItem(${idx})" class="w-6 h-6 rounded-full text-muted hover:text-rose-500 text-xs shrink-0">✕</button>
     </div>`).join('');
 }
 
@@ -961,7 +968,9 @@ function openSettings() {
   document.getElementById('profWater').value = u.waterGoal;
   document.getElementById('profGoalWeight').value = u.goalWeight;
   document.getElementById('profTheme').value = u.theme || 'dark';
-  document.getElementById('profFont').value = u.fontSize || 'normal';
+  const fs = u.fontSize || 'compact';
+  document.getElementById('profFont').value = fs;
+  renderFontScaleButtons(fs);
   document.getElementById('gasUrlInput').value = state.gasUrl;
   document.getElementById('settingsModal').classList.remove('hidden');
 }
@@ -978,10 +987,10 @@ async function saveSettings() {
   u.waterGoal = Number(document.getElementById('profWater').value) || 3000;
   u.goalWeight = Number(document.getElementById('profGoalWeight').value) || u.goalWeight;
   u.theme = document.getElementById('profTheme').value;
-  u.fontSize = document.getElementById('profFont').value;
+  u.fontSize = document.getElementById('profFont').value || 'compact';
 
   state.gasUrl = document.getElementById('gasUrlInput').value.trim() || DEFAULT_GAS_URL;
-  localStorage.setItem('nutri_users_v7', JSON.stringify(state.users));
+  localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
   localStorage.setItem('nutri_gas_url', state.gasUrl);
 
   applyAppearance(u.theme, u.fontSize);
@@ -1010,8 +1019,8 @@ async function syncFromServer() {
       if (data.users && data.users.length) {
         const prefs = {};
         state.users.forEach(u => { prefs[u.id] = { theme: u.theme, fontSize: u.fontSize }; });
-        state.users = data.users.map(u => ({ ...u, ...(prefs[u.id] || { theme: 'dark', fontSize: 'normal' }) }));
-        localStorage.setItem('nutri_users_v7', JSON.stringify(state.users));
+        state.users = data.users.map(u => ({ ...u, ...(prefs[u.id] || { theme: 'dark', fontSize: 'compact' }) }));
+        localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
       }
       state.hoy = data.hoy;
       if (data.diarioHist) state.diarioHist = data.diarioHist;
@@ -1041,7 +1050,7 @@ async function syncFromServer() {
 
 window.app = {
   selectLoginUser, backToUsers, pressPin, backspacePin, logoutUser,
-  toggleQuickTheme, switchTab, switchSubTab, openRescueModal, closeRescueModal, setRescueTab,
+  toggleQuickTheme, previewFontSize, switchTab, switchSubTab, openRescueModal, closeRescueModal, setRescueTab,
   printDoctorReport, addWater, toggleHabit, setInflamacion, toggleTransito,
   openMealSheet, closeMealSheet, switchMealModalTab, renderMealRecipePicker, pickRecipeForMeal,
   estimateMealWithAI, addMealManual, quickLogRecipeByIdx, removeMealLocal,
@@ -1055,5 +1064,5 @@ window.app = {
 };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
-applyAppearance('dark', 'normal');
+applyAppearance('dark', 'compact');
 renderUserSelect();

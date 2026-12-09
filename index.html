@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="dark" data-font="normal">
+<html lang="es" data-theme="dark" data-font="compact">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -27,7 +27,7 @@
         <h1 class="text-3xl font-extrabold text-main tracking-tight">NutriPlan Pro</h1>
         <p class="text-sm text-muted">Elige tu perfil para entrar a tu nutriólogo de bolsillo.</p>
       </div>
-      <div id="userCards" class="grid grid-cols-2 gap-4"></div>
+      <div id="userCards" class="grid grid-cols-2 gap-3.5"></div>
       <p class="text-xs text-muted">PIN inicial: <strong>1234</strong> y <strong>5678</strong> · Editables en ⚙️</p>
     </div>
 
@@ -73,7 +73,6 @@
             <div id="sidebarUserName" class="text-xs text-sky-400 font-bold">Usuario</div>
           </div>
         </div>
-
         <nav class="space-y-1.5">
           <button onclick="window.app.switchTab('hoy','Resumen de Hoy')" data-tab="hoy" class="side-btn active">🏠 Resumen de Hoy</button>
           <button onclick="window.app.switchTab('recetas','Recetario Batch')" data-tab="recetas" class="side-btn">🍲 Recetario</button>
@@ -81,15 +80,13 @@
           <button onclick="window.app.switchTab('semaforo','Semáforo')" data-tab="semaforo" class="side-btn">🚦 Semáforo</button>
           <button onclick="window.app.switchTab('progreso','Súper y Progreso')" data-tab="progreso" class="side-btn">📊 Súper y Progreso</button>
         </nav>
-
         <div class="pt-4 border-t border-[var(--border)] space-y-2">
           <button onclick="window.app.openRescueModal('hambre')" class="pressable w-full py-2.5 px-3.5 rounded-xl bg-amber-500/15 border border-amber-500/25 text-amber-400 text-xs font-bold text-left">🆘 Hambre o Inflamación</button>
           <button onclick="window.app.printDoctorReport()" class="pressable w-full py-2.5 px-3.5 rounded-xl card-soft text-main text-xs font-bold text-left">🖨️ Resumen para el Doctor</button>
         </div>
       </div>
-
       <div class="space-y-1.5 pt-4 border-t border-[var(--border)]">
-        <button onclick="window.app.openSettings()" class="side-btn">⚙️ Perfil, PIN y Tema</button>
+        <button onclick="window.app.openSettings()" class="side-btn">⚙️ Perfil, PIN y Escala</button>
         <button onclick="window.app.logoutUser()" class="side-btn text-rose-400">🔒 Cambiar de Usuario</button>
       </div>
     </aside>
@@ -102,11 +99,11 @@
             <span id="activeUserBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-400">Usuario</span>
             <button onclick="window.app.logoutUser()" class="text-xs text-muted underline">Cambiar</button>
           </div>
-          <h1 id="headerTitle" class="text-xl sm:text-2xl font-extrabold text-main truncate">Resumen de Hoy</h1>
+          <h1 id="headerTitle" class="text-lg sm:text-2xl font-extrabold text-main truncate">Resumen de Hoy</h1>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <button id="quickThemeBtn" onclick="window.app.toggleQuickTheme()" class="pressable px-3 py-2 rounded-xl card-soft text-xs font-bold text-main">☀️ Claro</button>
-          <button onclick="window.app.openSettings()" class="pressable w-10 h-10 rounded-xl card-soft flex items-center justify-center text-main lg:hidden" aria-label="Configuración">⚙️</button>
+          <button id="quickThemeBtn" onclick="window.app.toggleQuickTheme()" class="pressable px-2.5 py-2 rounded-xl card-soft text-xs font-bold text-main">☀️ Claro</button>
+          <button onclick="window.app.openSettings()" class="pressable w-9 h-9 rounded-xl card-soft flex items-center justify-center text-main lg:hidden" aria-label="Configuración">⚙️</button>
         </div>
       </header>
 
@@ -114,33 +111,33 @@
         <div class="content-container">
 
           <!-- TAB 1: HOY -->
-          <section id="tab-hoy" class="tab-view active space-y-5">
-            <button onclick="window.app.openRescueModal('hambre')" class="pressable w-full card card-hover p-4 border-amber-500/30 flex items-center justify-between gap-3 text-left">
-              <div class="flex items-center gap-3">
-                <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center text-xl shrink-0 shadow-md">🆘</span>
-                <div>
-                  <div class="text-sm font-bold text-main">¿Hambre, inflamación o estreñimiento?</div>
-                  <div class="text-xs text-muted">Toca aquí para ver soluciones rápidas y seguras</div>
+          <section id="tab-hoy" class="tab-view active space-y-4">
+            <button onclick="window.app.openRescueModal('hambre')" class="pressable w-full card card-hover p-3.5 sm:p-4 border-amber-500/30 flex items-center justify-between gap-3 text-left">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center text-lg shrink-0 shadow-md">🆘</span>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-main leading-snug">¿Hambre, inflamación o estreñimiento?</div>
+                  <div class="text-xs text-muted truncate">Soluciones rápidas y seguras ahora</div>
                 </div>
               </div>
               <span class="text-xs font-bold text-amber-400 shrink-0">Abrir →</span>
             </button>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              <div class="lg:col-span-5 space-y-5">
-                <div class="card p-5 flex items-center gap-5">
-                  <div class="relative w-28 h-28 flex items-center justify-center shrink-0">
-                    <svg class="w-28 h-28 -rotate-90" viewBox="0 0 108 108">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div class="lg:col-span-5 space-y-4">
+                <div class="card p-4 sm:p-5 flex items-center gap-4">
+                  <div class="relative w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center shrink-0">
+                    <svg class="w-24 h-24 sm:w-28 sm:h-28 -rotate-90" viewBox="0 0 108 108">
                       <circle cx="54" cy="54" r="46" stroke="currentColor" stroke-opacity="0.1" stroke-width="9" fill="none" />
                       <circle id="kcalRing" class="ring-progress" cx="54" cy="54" r="46" stroke="#10B981" stroke-width="9" stroke-linecap="round" fill="none" stroke-dasharray="289.02" stroke-dashoffset="289.02" />
                     </svg>
                     <div class="absolute text-center">
-                      <div id="kcalConsumed" class="text-xl font-extrabold text-main tabular-nums leading-none">0</div>
+                      <div id="kcalConsumed" class="text-lg sm:text-xl font-extrabold text-main tabular-nums leading-none">0</div>
                       <div id="kcalGoalText" class="text-[11px] text-muted mt-1 tabular-nums">de 2100</div>
                     </div>
                   </div>
-                  <div class="flex-1 min-w-0 space-y-2.5">
-                    <div id="kcalStatusPill" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400">Te quedan 2100</div>
+                  <div class="flex-1 min-w-0 space-y-2">
+                    <div id="kcalStatusPill" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400">Te quedan 2100</div>
                     <div class="flex items-center justify-between text-xs sm:text-sm">
                       <span class="text-muted">Proteína hoy</span>
                       <strong id="protConsumed" class="text-emerald-400 tabular-nums">0 g</strong>
@@ -149,10 +146,10 @@
                   </div>
                 </div>
 
-                <div class="card p-5 space-y-3">
+                <div class="card p-4 sm:p-5 space-y-3">
                   <div class="flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                      <span class="w-10 h-10 rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center text-lg">💧</span>
+                    <div class="flex items-center gap-2.5">
+                      <span class="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center text-base">💧</span>
                       <div>
                         <h2 class="text-sm sm:text-base font-bold text-main">Agua Natural</h2>
                         <p id="waterGoalLabel" class="text-xs text-muted">Meta diaria: 3.0 litros</p>
@@ -170,7 +167,7 @@
                   </div>
                 </div>
 
-                <div class="card p-5 space-y-3">
+                <div class="card p-4 sm:p-5 space-y-3">
                   <div class="flex items-center justify-between">
                     <h2 class="text-sm sm:text-base font-bold text-main">Digestión hoy</h2>
                     <span class="text-[11px] text-muted">1 plano · 5 inflamado</span>
@@ -180,16 +177,16 @@
                 </div>
               </div>
 
-              <div class="lg:col-span-7 space-y-5">
-                <div class="card p-5 space-y-3">
+              <div class="lg:col-span-7 space-y-4">
+                <div class="card p-4 sm:p-5 space-y-3">
                   <div class="flex items-center justify-between">
                     <h2 class="text-base font-bold text-main">Lo que has comido hoy</h2>
                     <span id="mealsCountBadge" class="text-xs text-muted font-semibold">0 hoy</span>
                   </div>
-                  <div id="mealsTodayList" class="space-y-2.5"></div>
+                  <div id="mealsTodayList" class="space-y-2"></div>
                 </div>
 
-                <div class="card p-5 space-y-3">
+                <div class="card p-4 sm:p-5 space-y-3">
                   <div class="flex items-center justify-between">
                     <h2 class="text-base font-bold text-main">Hábitos del Día</h2>
                     <span id="syncBadge" class="text-xs text-emerald-400 font-bold">Local</span>
@@ -201,7 +198,7 @@
                   <button id="weeklyReportBtn" onclick="window.app.generateWeeklyReport()" class="pressable w-full card card-hover py-4 text-sky-400 font-bold text-sm">
                     🩺 Generar Consulta Semanal con IA
                   </button>
-                  <div id="weeklyReportBox" class="hidden card p-5 space-y-3"></div>
+                  <div id="weeklyReportBox" class="hidden card p-4 sm:p-5 space-y-3"></div>
                 </div>
               </div>
             </div>
@@ -209,8 +206,8 @@
 
           <!-- TAB 2: ESCÁNER IA -->
           <section id="tab-scanner" class="tab-view">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              <div class="lg:col-span-6 card p-5 text-center space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div class="lg:col-span-6 card p-4 sm:p-5 text-center space-y-4">
                 <div class="card-soft p-1.5 grid grid-cols-3 gap-1">
                   <button id="scanMode-label" onclick="window.app.setScanMode('label')" class="pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold btn-primary">Etiqueta</button>
                   <button id="scanMode-meal" onclick="window.app.setScanMode('meal')" class="pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold text-muted">Platillo</button>
@@ -218,7 +215,7 @@
                 </div>
                 <p id="scanModeHint" class="text-xs sm:text-sm text-muted">Toma foto a la tabla nutrimental o ingredientes de un producto del súper.</p>
 
-                <div id="scanPreviewBox" class="relative w-full h-56 rounded-2xl card-soft flex flex-col items-center justify-center overflow-hidden">
+                <div id="scanPreviewBox" class="relative w-full h-52 rounded-2xl card-soft flex flex-col items-center justify-center overflow-hidden">
                   <img id="scanPreviewImg" class="hidden w-full h-full object-cover" alt="Vista previa" />
                   <div id="scanLaser" class="hidden absolute inset-x-3 top-0 h-0.5 bg-sky-400 scanner-beam"></div>
                   <div id="scanPlaceholder" class="text-muted space-y-2 px-6"><div class="text-4xl">📷</div><p class="text-sm font-semibold text-main">Listo para analizar con IA</p></div>
@@ -234,7 +231,7 @@
               </div>
 
               <div class="lg:col-span-6 space-y-4">
-                <div id="scanResultBox" class="hidden card p-5 space-y-3"></div>
+                <div id="scanResultBox" class="hidden card p-4 sm:p-5 space-y-3"></div>
                 <div class="space-y-3">
                   <h3 class="text-sm font-bold text-muted px-1">Análisis Recientes</h3>
                   <div id="scanHistoryList" class="space-y-3"></div>
@@ -244,8 +241,8 @@
           </section>
 
           <!-- TAB 3: RECETARIO VISUAL -->
-          <section id="tab-recetas" class="tab-view space-y-5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <section id="tab-recetas" class="tab-view space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button onclick="window.app.openChefModal()" class="pressable card card-hover p-4 flex items-center justify-between text-left border-sky-500/25">
                 <div><p class="text-sm font-bold text-sky-400">✨ Chef con IA</p><p class="text-xs text-muted mt-0.5">Inventa una receta con lo que tengas en casa</p></div>
                 <span class="text-lg text-sky-400">→</span>
@@ -257,20 +254,20 @@
             </div>
 
             <div class="flex gap-2 overflow-x-auto pb-1 no-scrollbar" id="recipeFilters"></div>
-            <div id="recipesList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+            <div id="recipesList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
           </section>
 
           <!-- TAB 4: SEMÁFORO -->
           <section id="tab-semaforo" class="tab-view space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-              <input id="semaforoSearch" type="text" oninput="window.app.renderSemaforo()" placeholder="Buscar alimento (ej. pan, jamón, papaya)..." class="md:col-span-6 w-full px-4 py-3.5" />
+              <input id="semaforoSearch" type="text" oninput="window.app.renderSemaforo()" placeholder="Buscar alimento (ej. pan, jamón, papaya)..." class="md:col-span-6 w-full px-4 py-3" />
               <div class="md:col-span-6 grid grid-cols-3 gap-2" id="semaforoTabs"></div>
             </div>
             <div id="semaforoList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
           </section>
 
           <!-- TAB 5: SÚPER ($), PESO Y ESTUDIOS -->
-          <section id="tab-progreso" class="tab-view space-y-5">
+          <section id="tab-progreso" class="tab-view space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="card p-1.5 grid grid-cols-3 gap-1 sm:w-96">
                 <button id="subBtn-super" onclick="window.app.switchSubTab('super')" class="pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold btn-primary">Súper ($)</button>
@@ -282,18 +279,18 @@
               </button>
             </div>
 
-            <div id="sub-super" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div id="sub-super" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               <div class="lg:col-span-5 space-y-4">
-                <div class="card p-5 space-y-3">
+                <div class="card p-4 sm:p-5 space-y-3">
                   <div class="flex items-center justify-between gap-2">
                     <div>
-                      <p class="text-xs text-muted font-semibold">Presupuesto Semanal (MXN)</p>
+                      <p class="text-xs text-muted font-semibold">Presupuesto Semanal</p>
                       <div class="flex items-center gap-1.5 mt-1">
                         <span class="text-xl font-extrabold text-sky-400">$</span>
-                        <input id="budgetInput" type="number" min="0" value="950" oninput="window.app.updateBudget(this.value)" class="w-28 px-3 py-1.5 text-base font-bold tabular-nums" />
+                        <input id="budgetInput" type="number" min="0" value="950" oninput="window.app.updateBudget(this.value)" class="w-24 px-2.5 py-1.5 text-base font-bold tabular-nums" />
                       </div>
                     </div>
-                    <span id="viabilityBadge" class="px-3 py-1 rounded-full text-xs font-bold"></span>
+                    <span id="viabilityBadge" class="px-2.5 py-1 rounded-full text-xs font-bold"></span>
                   </div>
                   <div class="w-full h-2.5 bg-slate-400/20 rounded-full overflow-hidden"><div id="budgetBar" class="h-full bg-emerald-500 transition-all duration-500"></div></div>
                   <div class="grid grid-cols-2 gap-3 text-xs">
@@ -306,9 +303,9 @@
                 <div class="card p-4 space-y-3">
                   <p class="text-xs font-bold text-main">Agregar producto extra</p>
                   <div class="flex gap-2">
-                    <input id="newShopName" type="text" placeholder="Nombre del producto..." class="flex-1 px-3 py-2.5" />
-                    <input id="newShopPrice" type="number" min="0" placeholder="$" class="w-24 px-3 py-2.5 text-right" />
-                    <button onclick="window.app.addCustomShopItem()" class="pressable btn-primary px-4 rounded-xl text-base font-bold">+</button>
+                    <input id="newShopName" type="text" placeholder="Nombre del producto..." class="flex-1 min-w-0 px-3 py-2.5" />
+                    <input id="newShopPrice" type="number" min="0" placeholder="$" class="w-20 shrink-0 px-2.5 py-2.5 text-right" />
+                    <button onclick="window.app.addCustomShopItem()" class="pressable btn-primary px-3.5 rounded-xl text-base font-bold shrink-0">+</button>
                   </div>
                   <div class="flex items-center justify-between pt-1">
                     <button onclick="window.app.saveShoppingLog()" class="text-xs text-emerald-400 font-bold">Guardar gasto en Sheets</button>
@@ -319,9 +316,9 @@
               <div class="lg:col-span-7 space-y-2.5" id="shoppingList"></div>
             </div>
 
-            <div id="sub-peso" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div id="sub-peso" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               <div class="lg:col-span-7 space-y-4">
-                <div class="card p-5 space-y-3">
+                <div class="card p-4 sm:p-5 space-y-3">
                   <div class="flex justify-between items-end">
                     <div><p class="text-xs text-muted">Meta de Peso</p><p id="goalWeightDisplay" class="text-2xl font-extrabold text-main tabular-nums">88.0 kg</p></div>
                     <div class="text-right"><p class="text-xs text-muted">Peso Actual</p><p id="currentWeightDisplay" class="text-2xl font-extrabold text-sky-400 tabular-nums">98.0 kg</p></div>
@@ -329,7 +326,7 @@
                   <div class="w-full h-3 bg-slate-400/20 rounded-full overflow-hidden"><div id="weightBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-500"></div></div>
                 </div>
 
-                <div class="card p-5 space-y-3">
+                <div class="card p-4 sm:p-5 space-y-3">
                   <div class="card-soft p-1 flex gap-1">
                     <button id="chartTab-peso" onclick="window.app.setActiveChart('peso')" class="pressable flex-1 py-2 rounded-xl text-xs font-bold btn-primary">Peso</button>
                     <button id="chartTab-cintura" onclick="window.app.setActiveChart('cintura')" class="pressable flex-1 py-2 rounded-xl text-xs font-bold text-muted">Cintura</button>
@@ -340,11 +337,11 @@
               </div>
 
               <div class="lg:col-span-5 space-y-4">
-                <div class="card p-5 space-y-3">
+                <div class="card p-4 sm:p-5 space-y-3">
                   <h3 class="font-bold text-base text-main">Registrar Nuevo Pesaje</h3>
-                  <div class="grid grid-cols-2 gap-3">
-                    <input id="inputPeso" type="number" step="0.1" placeholder="Peso (kg)" class="px-3 py-2.5" />
-                    <input id="inputCintura" type="number" step="0.5" placeholder="Cintura (cm)" class="px-3 py-2.5" />
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <input id="inputPeso" type="number" step="0.1" placeholder="Peso (kg)" class="w-full px-3 py-2.5" />
+                    <input id="inputCintura" type="number" step="0.5" placeholder="Cintura (cm)" class="w-full px-3 py-2.5" />
                   </div>
                   <input id="inputNotas" type="text" placeholder="Notas (ej. me siento más ligero)" class="w-full px-3 py-2.5" />
                   <button onclick="window.app.saveWeight()" class="pressable w-full btn-primary font-bold text-sm py-3.5 rounded-2xl">Guardar Avance</button>
@@ -353,17 +350,17 @@
               </div>
             </div>
 
-            <div id="sub-labs" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              <div class="lg:col-span-5 card p-5 space-y-3">
+            <div id="sub-labs" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div class="lg:col-span-5 card p-4 sm:p-5 space-y-3">
                 <h3 class="font-bold text-base text-main">Nuevo Estudio de Laboratorio</h3>
                 <input id="labFecha" type="date" class="w-full px-3 py-2.5" />
                 <div class="grid grid-cols-2 gap-2.5">
-                  <input id="labGlucosa" type="number" step="0.1" placeholder="Glucosa (azúcar)" class="px-3 py-2.5" />
-                  <input id="labTrig" type="number" step="0.1" placeholder="Triglicéridos" class="px-3 py-2.5" />
-                  <input id="labCol" type="number" step="0.1" placeholder="Colesterol" class="px-3 py-2.5" />
-                  <input id="labAlt" type="number" step="0.1" placeholder="Hígado (ALT)" class="px-3 py-2.5" />
-                  <input id="labAst" type="number" step="0.1" placeholder="Hígado (AST)" class="px-3 py-2.5" />
-                  <input id="labHba1c" type="number" step="0.1" placeholder="HbA1c (%)" class="px-3 py-2.5" />
+                  <input id="labGlucosa" type="number" step="0.1" placeholder="Glucosa" class="w-full px-3 py-2.5" />
+                  <input id="labTrig" type="number" step="0.1" placeholder="Triglicéridos" class="w-full px-3 py-2.5" />
+                  <input id="labCol" type="number" step="0.1" placeholder="Colesterol" class="w-full px-3 py-2.5" />
+                  <input id="labAlt" type="number" step="0.1" placeholder="Hígado (ALT)" class="w-full px-3 py-2.5" />
+                  <input id="labAst" type="number" step="0.1" placeholder="Hígado (AST)" class="w-full px-3 py-2.5" />
+                  <input id="labHba1c" type="number" step="0.1" placeholder="HbA1c (%)" class="w-full px-3 py-2.5" />
                 </div>
                 <input id="labNotas" type="text" placeholder="Notas del doctor" class="w-full px-3 py-2.5" />
                 <button onclick="window.app.saveLab()" class="pressable w-full btn-primary font-bold text-sm py-3.5 rounded-2xl">Guardar Estudios</button>
@@ -388,41 +385,36 @@
     </div>
   </div>
 
-  <!-- MODAL DETALLE DE RECETA (CON FOTO, PORCIONES POR DÍA Y CONSERVACIÓN) -->
+  <!-- MODAL DETALLE DE RECETA -->
   <div id="recipeDetailModal" class="hidden modal-backdrop" onclick="if(event.target===this) window.app.closeRecipeDetail()">
     <div class="modal-panel" id="recipeDetailBody"></div>
   </div>
 
-  <!-- MODAL AGREGAR COMIDA (CON SELECTOR DIRECTO DE RECETAS + MODO MANUAL/IA) -->
+  <!-- MODAL AGREGAR COMIDA -->
   <div id="mealSheet" class="hidden modal-backdrop" onclick="if(event.target===this) window.app.closeMealSheet()">
     <div class="modal-panel space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-extrabold text-main">Registrar Comida</h2>
         <button onclick="window.app.closeMealSheet()" class="w-8 h-8 rounded-full card-soft text-main text-sm font-bold">✕</button>
       </div>
-
       <div class="card-soft p-1 flex gap-1">
         <button id="mealTabBtn-recipe" onclick="window.app.switchMealModalTab('recipe')" class="pressable flex-1 py-2.5 rounded-xl text-xs font-bold btn-primary">🍲 Elegir del Recetario</button>
         <button id="mealTabBtn-manual" onclick="window.app.switchMealModalTab('manual')" class="pressable flex-1 py-2.5 rounded-xl text-xs font-bold text-muted">✏️ Escribir / IA</button>
       </div>
-
-      <!-- Panel 1: Elegir del recetario -->
       <div id="mealTabRecipePanel" class="space-y-3">
         <input id="mealRecipeSearch" type="text" oninput="window.app.renderMealRecipePicker()" placeholder="Buscar receta (ej. pollo, yogur, huevo)..." class="w-full px-4 py-2.5" />
         <div id="mealRecipePickerList" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
       </div>
-
-      <!-- Panel 2: Escribir manual o calcular con IA -->
       <div id="mealTabManualPanel" class="hidden space-y-3">
         <div>
           <label class="text-xs text-muted font-semibold block mb-1">¿Qué comiste?</label>
           <input id="mealNameInput" type="text" placeholder="Ej. 2 huevos con nopales y 1 tortilla" class="w-full px-4 py-3" />
         </div>
         <button id="aiEstBtn" onclick="window.app.estimateMealWithAI()" class="pressable w-full py-3 rounded-xl bg-sky-500/15 text-sky-400 text-xs sm:text-sm font-bold">✨ Calcular Calorías con IA</button>
-        <div class="grid grid-cols-3 gap-2.5">
-          <div><label class="text-xs text-muted block mb-1">Momento</label><select id="mealMomentoInput" class="w-full px-2.5 py-2.5"><option>Desayuno</option><option selected>Comida</option><option>Cena</option><option>Colación</option></select></div>
-          <div><label class="text-xs text-muted block mb-1">Calorías</label><input id="mealKcalInput" type="number" min="0" placeholder="350" class="w-full px-3 py-2.5" /></div>
-          <div><label class="text-xs text-muted block mb-1">Proteína (g)</label><input id="mealProtInput" type="number" min="0" placeholder="25" class="w-full px-3 py-2.5" /></div>
+        <div class="grid grid-cols-3 gap-2">
+          <div><label class="text-xs text-muted block mb-1">Momento</label><select id="mealMomentoInput" class="w-full px-2 py-2.5"><option>Desayuno</option><option selected>Comida</option><option>Cena</option><option>Colación</option></select></div>
+          <div><label class="text-xs text-muted block mb-1">Calorías</label><input id="mealKcalInput" type="number" min="0" placeholder="350" class="w-full px-2.5 py-2.5" /></div>
+          <div><label class="text-xs text-muted block mb-1">Proteína (g)</label><input id="mealProtInput" type="number" min="0" placeholder="25" class="w-full px-2.5 py-2.5" /></div>
         </div>
         <button onclick="window.app.addMealManual()" class="pressable w-full btn-primary font-bold text-sm py-3.5 rounded-2xl">Guardar Comida</button>
       </div>
@@ -450,15 +442,22 @@
     </div>
   </div>
 
-  <!-- MODAL PERFIL -->
+  <!-- MODAL PERFIL, PIN Y ESCALA DE PANTALLA -->
   <div id="settingsModal" class="hidden modal-backdrop" onclick="if(event.target===this) window.app.closeSettings()">
     <div class="modal-panel space-y-4">
-      <div class="flex justify-between items-center"><h2 class="text-lg font-extrabold text-main">Perfil, PIN y Apariencia</h2><button onclick="window.app.closeSettings()" class="w-8 h-8 rounded-full card-soft text-main text-sm font-bold">✕</button></div>
+      <div class="flex justify-between items-center"><h2 class="text-lg font-extrabold text-main">Perfil, PIN y Pantalla</h2><button onclick="window.app.closeSettings()" class="w-8 h-8 rounded-full card-soft text-main text-sm font-bold">✕</button></div>
       <div class="grid grid-cols-2 gap-3">
         <div><label class="text-xs text-muted block mb-1">Nombre</label><input id="profName" type="text" class="w-full px-3 py-2.5" /></div>
         <div><label class="text-xs text-muted block mb-1">PIN (4 números)</label><input id="profPin" type="text" maxlength="4" inputmode="numeric" class="w-full px-3 py-2.5" /></div>
-        <div><label class="text-xs text-muted block mb-1">Tema</label><select id="profTheme" class="w-full px-3 py-2.5"><option value="dark">🌙 Modo Oscuro</option><option value="light">☀️ Modo Claro</option></select></div>
-        <div><label class="text-xs text-muted block mb-1">Tamaño de letra</label><select id="profFont" class="w-full px-3 py-2.5"><option value="normal">Normal</option><option value="large">Grande</option></select></div>
+        <div class="col-span-2">
+          <label class="text-xs text-muted block mb-1.5">Escala y tamaño de letra (toca para ver al instante)</label>
+          <input type="hidden" id="profFont" value="compact" />
+          <div id="fontScaleBtns" class="grid grid-cols-4 gap-2"></div>
+        </div>
+        <div class="col-span-2">
+          <label class="text-xs text-muted block mb-1">Tema de pantalla</label>
+          <select id="profTheme" class="w-full px-3 py-2.5"><option value="dark">🌙 Modo Oscuro</option><option value="light">☀️ Modo Claro</option></select>
+        </div>
         <div><label class="text-xs text-muted block mb-1">Meta Calorías</label><input id="profKcal" type="number" class="w-full px-3 py-2.5" /></div>
         <div><label class="text-xs text-muted block mb-1">Meta Agua (ml)</label><input id="profWater" type="number" class="w-full px-3 py-2.5" /></div>
       </div>
