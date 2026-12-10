@@ -33,8 +33,55 @@ const state = {
   currentTab: 'hoy',
   lastBackPress: 0,
   shopSyncTimer: null,
-  lastScanBase64: null
+  hoySyncTimer: null,
+  lastScanBase64: null,
+  syncVersion: '',
+  pendingWrites: 0,
+  dirtyTabs: { hoy: true, recetas: true, scanner: true, semaforo: true, progreso: true }
 };
+
+async function postGas(payload) {
+  if (!state.gasUrl) return null;
+  state.pendingWrites++;
+  try {
+    const res = await fetch(state.gasUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch {}
+    if (data && data.version) state.syncVersion = String(data.version);
+    return data;
+  } finally {
+    state.pendingWrites = Math.max(0, state.pendingWrites - 1);
+  }
+}
+
+function markAllTabsDirty() {
+  state.dirtyTabs = { hoy: true, recetas: true, scanner: true, semaforo: true, progreso: true };
+}
+
+function renderActiveTabIfNeeded(force) {
+  const tab = state.currentTab || 'hoy';
+  if (!force && !state.dirtyTabs[tab]) return;
+  if (tab === 'hoy') {
+    renderHoy();
+    renderMeals();
+  } else if (tab === 'recetas') {
+    renderRecipes();
+  } else if (tab === 'scanner') {
+    renderScanHistory();
+  } else if (tab === 'semaforo') {
+    renderSemaforo();
+  } else if (tab === 'progreso') {
+    renderShopping();
+    renderProgress();
+    renderLabs();
+  }
+  state.dirtyTabs[tab] = false;
+}
 
 function uKey(suffix) { return `nutri_${state.currentUserId}_${suffix}`; }
 function getCurrentUser() { return state.users.find(u => u.id === state.currentUserId) || state.users[0]; }
@@ -224,17 +271,13 @@ function loginSuccess(userId) {
   document.getElementById('sidebarUserName').textContent = u.name;
   document.getElementById('goalWeightDisplay').textContent = `${u.goalWeight.toFixed(1)} kg`;
 
+  state.syncVersion = '';
+  state.currentTab = 'hoy';
+  markAllTabsDirty();
   checkGuideVisibility();
-  renderHoy();
-  renderMeals();
-  renderRecipes();
-  renderSemaforo();
-  renderShopping();
-  renderProgress();
-  renderLabs();
-  renderScanHistory();
+  renderActiveTabIfNeeded(true);
   pushNavState({ tab: 'hoy' });
-  syncFromServer();
+  syncFromServer(true);
 }
 
 function logoutUser() {
@@ -272,6 +315,7 @@ function switchTab(tab, title, fromPop) {
     if (btn.dataset.tab) btn.classList.toggle('active', btn.dataset.tab === tab);
   });
   if (!fromPop) pushNavState({ tab });
+  renderActiveTabIfNeeded(false);
   if (tab === 'progreso') renderCharts();
 }
 
@@ -584,10 +628,7 @@ async function pushMealLog(m) {
   renderMeals();
   if (state.gasUrl) {
     try {
-      await fetch(state.gasUrl, {
-        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'addMealLog', userId: state.currentUserId, data: entry })
-      });
+      await postGas({ action: 'addMealLog', userId: state.currentUserId, data: entry });
     } catch {}
   }
 }
@@ -600,10 +641,7 @@ async function removeMealLocal(idx) {
   renderMeals();
   if (state.gasUrl && removed) {
     try {
-      await fetch(state.gasUrl, {
-        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'deleteMealLog', userId: state.currentUserId, data: removed })
-      });
+      await postGas({ action: 'deleteMealLog', userId: state.currentUserId, data: removed });
     } catch {}
   }
 }
@@ -650,7 +688,7 @@ function toggleHabit(key) { state.hoy[key] = !state.hoy[key]; saveHoy(); }
 function setInflamacion(val) { state.hoy.inflamacion = val; saveHoy(); }
 function toggleTransito() { state.hoy.transitoOk = !state.hoy.transitoOk; saveHoy(); }
 
-async function saveHoy() {
+function saveHoy() {
   localStorage.setItem(uKey('hoy'), JSON.stringify(state.hoy));
   const idx = state.diarioHist.findIndex(d => d.fecha === state.hoy.fecha);
   if (idx >= 0) state.diarioHist[idx] = { ...state.hoy };
@@ -660,13 +698,15 @@ async function saveHoy() {
   renderHoy();
   if (!state.gasUrl) return;
   document.getElementById('syncBadge').textContent = 'Guardando...';
-  try {
-    await fetch(state.gasUrl, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'saveDaily', userId: state.currentUserId, data: state.hoy })
-    });
-    document.getElementById('syncBadge').textContent = 'Guardado ✓';
-  } catch { document.getElementById('syncBadge').textContent = 'Local'; }
+  clearTimeout(state.hoySyncTimer);
+  state.hoySyncTimer = setTimeout(async () => {
+    try {
+      await postGas({ action: 'saveDaily', userId: state.currentUserId, data: state.hoy });
+      document.getElementById('syncBadge').textContent = 'Guardado ✓';
+    } catch {
+      document.getElementById('syncBadge').textContent = 'Local';
+    }
+  }, 650);
 }
 
 async function generateWeeklyReport() {
@@ -1011,13 +1051,10 @@ function saveShoppingLocal() {
   clearTimeout(state.shopSyncTimer);
   state.shopSyncTimer = setTimeout(async () => {
     try {
-      await fetch(state.gasUrl, {
-        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-          action: 'saveShoppingState',
-          userId: state.currentUserId,
-          data: { budget: state.superBudget, items: state.shoppingItems }
-        })
+      await postGas({
+        action: 'saveShoppingState',
+        userId: state.currentUserId,
+        data: { budget: state.superBudget, items: state.shoppingItems }
       });
     } catch {}
   }, 900);
@@ -1243,13 +1280,26 @@ async function saveSettings() {
   } catch { toast('Perfil guardado localmente'); }
 }
 
-async function syncFromServer() {
+async function syncFromServer(force) {
   if (!state.gasUrl || !state.currentUserId) return;
-  document.getElementById('syncBadge').textContent = 'Sincronizando...';
+  if (!force && state.pendingWrites > 0) return;
+
+  const badge = document.getElementById('syncBadge');
+  if (force && badge) badge.textContent = 'Sincronizando...';
+
   try {
-    const res = await fetch(`${state.gasUrl}?userId=${encodeURIComponent(state.currentUserId)}`);
+    const vParam = (!force && state.syncVersion) ? `&v=${encodeURIComponent(state.syncVersion)}` : '';
+    const fParam = force ? '&force=1' : '';
+    const res = await fetch(`${state.gasUrl}?userId=${encodeURIComponent(state.currentUserId)}${vParam}${fParam}`);
     const data = await res.json();
+
     if (data.status === 'ok') {
+      if (data.version) state.syncVersion = String(data.version);
+      if (data.unchanged) {
+        if (badge) badge.textContent = 'Guardado ✓';
+        return;
+      }
+
       if (data.users && data.users.length) {
         const prefs = {};
         state.users.forEach(u => { prefs[u.id] = { theme: u.theme, fontSize: u.fontSize }; });
@@ -1273,7 +1323,6 @@ async function syncFromServer() {
       localStorage.setItem(uKey('hoy'), JSON.stringify(state.hoy));
       localStorage.setItem(uKey('diario_hist'), JSON.stringify(state.diarioHist));
       localStorage.setItem(uKey('meals_today'), JSON.stringify(state.mealsToday));
-
       localStorage.setItem(uKey('progreso'), JSON.stringify(state.progreso));
       localStorage.setItem(uKey('escaneos'), JSON.stringify(state.escaneos));
       localStorage.setItem('nutri_custom_recipes', JSON.stringify(state.customRecipes));
@@ -1283,24 +1332,27 @@ async function syncFromServer() {
       document.getElementById('activeUserBadge').textContent = u.name;
       document.getElementById('sidebarUserName').textContent = u.name;
       document.getElementById('goalWeightDisplay').textContent = `${u.goalWeight.toFixed(1)} kg`;
-      renderHoy(); renderMeals(); renderRecipes(); renderShopping(); renderProgress(); renderScanHistory(); renderLabs();
-      document.getElementById('syncBadge').textContent = 'Guardado ✓';
-    }
-  } catch { document.getElementById('syncBadge').textContent = 'Local'; }
-}
 
+      markAllTabsDirty();
+      renderActiveTabIfNeeded(true);
+      if (badge) badge.textContent = 'Guardado ✓';
+    }
+  } catch {
+    if (badge) badge.textContent = 'Local';
+  }
+}
 
 async function manualSync() {
   if (!state.currentUserId) return;
   toast('Sincronizando datos...');
-  await syncFromServer();
+  await syncFromServer(true);
   toast('Datos actualizados ✓');
 }
 
 let isSyncing = false;
 
 async function autoSyncSafe() {
-  if (!state.currentUserId || isSyncing || document.visibilityState !== 'visible') return;
+  if (!state.currentUserId || isSyncing || state.pendingWrites > 0 || document.visibilityState !== 'visible') return;
   const tag = document.activeElement ? document.activeElement.tagName : '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   isSyncing = true;
