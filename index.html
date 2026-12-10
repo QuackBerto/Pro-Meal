@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=9.3" />
+  <link rel="stylesheet" href="./css/styles.css?v=9.4" />
   <title>NutriPlan Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -114,6 +114,16 @@
 
           <!-- TAB 1: HOY -->
           <section id="tab-hoy" class="tab-view active space-y-4">
+            <!-- Selector de Fecha (Ayer / Hoy / últimos 14 días) -->
+            <div class="card p-2.5 flex items-center justify-between gap-2">
+              <button id="prevDayBtn" onclick="window.app.changeSelectedDate(-1)" class="pressable w-9 h-9 rounded-xl card-soft text-main font-bold text-sm flex items-center justify-center shrink-0" aria-label="Día anterior">←</button>
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="selectedDateLabel" class="text-sm font-extrabold text-main truncate">📅 Hoy</span>
+                <button id="jumpTodayBtn" onclick="window.app.jumpToToday()" class="hidden pressable px-2.5 py-1 rounded-full bg-sky-500/20 text-sky-400 text-[11px] font-bold shrink-0">Volver a hoy</button>
+              </div>
+              <button id="nextDayBtn" onclick="window.app.changeSelectedDate(1)" class="pressable w-9 h-9 rounded-xl card-soft text-main font-bold text-sm flex items-center justify-center shrink-0 disabled:opacity-35" aria-label="Día siguiente">→</button>
+            </div>
+
             <!-- Guía rápida para nuevos usuarios (se puede ocultar) -->
             <div id="quickStartGuide" class="card p-4 border-sky-500/30 bg-sky-500/10 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
@@ -211,7 +221,7 @@
               <div class="lg:col-span-7 space-y-4">
                 <div class="card p-4 sm:p-5 space-y-3">
                   <div class="flex items-center justify-between">
-                    <h2 class="text-base font-bold text-main">Lo que has comido hoy</h2>
+                    <h2 id="mealsDayTitle" class="text-base font-bold text-main">Lo que has comido hoy</h2>
                     <span id="mealsCountBadge" class="text-xs text-muted font-semibold">0 hoy</span>
                   </div>
                   <div id="mealsTodayList" class="space-y-2"></div>
@@ -446,8 +456,9 @@
           </select>
         </div>
         <button id="aiQuickSaveBtn" onclick="window.app.quickSaveMealWithAI()" class="pressable w-full btn-primary font-bold text-sm py-3 rounded-xl">
-          ✨ Calcular y Guardar Automático
+          ✨ Calcular Calorías Exactas con IA
         </button>
+        <div id="aiMealPreviewBox" class="hidden pt-2 border-t border-[var(--border)] space-y-2.5"></div>
         <div class="text-center">
           <button type="button" onclick="window.app.toggleManualMealFields()" class="text-xs text-muted underline font-semibold">¿Prefieres escribir las calorías tú mismo?</button>
         </div>
@@ -480,6 +491,45 @@
       <div id="mealTabRecipePanel" class="hidden space-y-3">
         <input id="mealRecipeSearch" type="text" oninput="window.app.renderMealRecipePicker()" placeholder="Buscar receta (ej. pollo, yogur, huevo)..." class="w-full px-4 py-2.5" />
         <div id="mealRecipePickerList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL EDITAR COMIDA -->
+  <div id="editMealModal" class="hidden modal-backdrop" onclick="if(event.target===this) window.app.closeEditMealModal()">
+    <div class="modal-panel space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-main">Editar Comida</h2>
+          <p class="text-xs text-muted">Ajusta porción, calorías o proteína</p>
+        </div>
+        <button onclick="window.app.closeEditMealModal()" class="w-9 h-9 rounded-full card-soft text-main text-sm font-bold">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div><label class="text-xs text-muted block mb-1">Alimento</label><input id="editMealName" type="text" class="w-full px-3.5 py-2.5" /></div>
+        <div>
+          <label class="text-xs text-muted block mb-1">Momento</label>
+          <select id="editMealMomento" class="w-full px-3 py-2.5">
+            <option>Desayuno</option>
+            <option>Comida</option>
+            <option>Cena</option>
+            <option>Colación</option>
+          </select>
+        </div>
+        <div class="space-y-1.5">
+          <label class="text-xs text-muted block">Ajuste rápido de porción (sobre el valor original)</label>
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" onclick="window.app.scaleEditMeal(0.5)" class="pressable py-2 rounded-xl card-soft text-xs font-bold text-main">½ (50%)</button>
+            <button type="button" onclick="window.app.scaleEditMeal(0.75)" class="pressable py-2 rounded-xl card-soft text-xs font-bold text-main">¾ (75%)</button>
+            <button type="button" onclick="window.app.scaleEditMeal(1)" class="pressable py-2 rounded-xl card-soft text-xs font-bold text-sky-400">1x (100%)</button>
+            <button type="button" onclick="window.app.scaleEditMeal(1.5)" class="pressable py-2 rounded-xl card-soft text-xs font-bold text-main">1.5x</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="text-xs text-muted block mb-1">Calorías</label><input id="editMealKcal" type="number" min="0" class="w-full px-3 py-2.5" /></div>
+          <div><label class="text-xs text-muted block mb-1">Proteína (g)</label><input id="editMealProt" type="number" min="0" class="w-full px-3 py-2.5" /></div>
+        </div>
+        <button onclick="window.app.saveEditedMeal()" class="pressable w-full btn-emerald font-bold text-sm py-3.5 rounded-2xl">Guardar Cambios</button>
       </div>
     </div>
   </div>
@@ -527,13 +577,13 @@
       <div><label class="text-xs text-muted block mb-1">Meta Peso (kg)</label><input id="profGoalWeight" type="number" step="0.5" class="w-full px-3 py-2.5" /></div>
       <div class="pt-2 border-t border-[var(--border)]"><label class="text-xs text-muted block mb-1">URL Google Apps Script (/exec)</label><input id="gasUrlInput" type="url" class="w-full px-3 py-2.5" /></div>
       <button onclick="window.app.saveSettings()" class="pressable w-full btn-primary py-3.5 rounded-2xl text-sm font-bold">Guardar Cambios</button>
-      <p class="text-[11px] text-center text-muted pt-1">NutriPlan Pro · v9.3</p>
+      <p class="text-[11px] text-center text-muted pt-1">NutriPlan Pro · v9.4</p>
     </div>
   </div>
 
   <div id="doctorPrintView"></div>
   <div id="toast" class="toast-pill"></div>
 
-  <script type="module" src="./js/app.js?v=9.3"></script>
+  <script type="module" src="./js/app.js?v=9.4"></script>
 </body>
 </html>

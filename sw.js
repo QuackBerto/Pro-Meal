@@ -1,12 +1,12 @@
-const CACHE_NAME = 'nutriplan-v9.3';
+const CACHE_NAME = 'nutriplan-v9.4';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/styles.css?v=9.3',
+  './css/styles.css?v=9.4',
   './js/data.js',
   './js/charts.js',
-  './js/app.js?v=9.3'
+  './js/app.js?v=9.4'
 ];
 
 self.addEventListener('install', e => {
@@ -28,7 +28,6 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.hostname.includes('script.google.com') || url.hostname.includes('googleusercontent.com')) return;
 
-  // HTML siempre revisa red primero para recibir versiones nuevas sin quedarse trabado
   if (e.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
     e.respondWith(
       fetch(e.request).then(res => {
@@ -40,7 +39,6 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // JS, CSS y recursos estáticos: arranque instantáneo desde caché y actualización en segundo plano
   e.respondWith(
     caches.match(e.request).then(cached => {
       const networkFetch = fetch(e.request).then(res => {

@@ -5,14 +5,40 @@ function loadDefaultShopping() {
   return BASE_SHOPPING_CATALOG.map(item => ({ ...item, checked: false }));
 }
 
+function getLocalDateStr(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatFriendlyDate(dateStr) {
+  const today = getLocalDateStr(0);
+  const yesterday = getLocalDateStr(-1);
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const shortStr = `${d} ${months[(m || 1) - 1]}`;
+  if (dateStr === today) return `📅 Hoy · ${shortStr}`;
+  if (dateStr === yesterday) return `📅 Ayer · ${shortStr}`;
+  return `📅 ${shortStr}`;
+}
+
+function emptyHoyFor(dateStr) {
+  return { fecha: dateStr, agua: 0, fibra: false, caminata: false, entreno: false, ceroAzucar: false, inflamacion: 0, transitoOk: false };
+}
+
 const state = {
   gasUrl: DEFAULT_GAS_URL,
   users: JSON.parse(localStorage.getItem('nutri_users_v8') || 'null') || DEFAULT_USERS,
   currentUserId: null,
   selectedLoginUserId: null,
   pinBuffer: '',
+  selectedDate: getLocalDateStr(0),
   hoy: null,
   diarioHist: [],
+  mealsHist: [],
   mealsToday: [],
   progreso: [],
   escaneos: [],
@@ -28,6 +54,9 @@ const state = {
   rescueTab: 'hambre',
   mealModalTab: 'quick',
   pendingAiRecipe: null,
+  pendingAiMeal: null,
+  pendingScanResult: null,
+  editingMeal: null,
   renderedRecipes: [],
   activeRecipeDetail: null,
   currentTab: 'hoy',
@@ -37,11 +66,50 @@ const state = {
   lastScanBase64: null,
   syncVersion: '',
   pendingWrites: 0,
+  offlineQueue: JSON.parse(localStorage.getItem('nutri_offline_queue_v1') || '[]'),
   dirtyTabs: { hoy: true, recetas: true, scanner: true, semaforo: true, progreso: true }
 };
 
-async function postGas(payload) {
+function saveOfflineQueue() {
+  localStorage.setItem('nutri_offline_queue_v1', JSON.stringify(state.offlineQueue));
+  updateSyncBadge();
+}
+
+function updateSyncBadge(overrideText) {
+  const badge = document.getElementById('syncBadge');
+  if (!badge) return;
+  if (overrideText) {
+    badge.textContent = overrideText;
+    return;
+  }
+  if (state.offlineQueue.length > 0) {
+    badge.className = 'text-xs text-amber-400 font-bold';
+    badge.textContent = `Pendiente (${state.offlineQueue.length})`;
+  } else {
+    badge.className = 'text-xs text-emerald-400 font-bold';
+    badge.textContent = 'Guardado ✓';
+  }
+}
+
+function enqueueOffline(payload) {
+  // Deduplicar estados completos para no subir datos obsoletos
+  if (payload.action === 'saveDaily' && payload.data) {
+    state.offlineQueue = state.offlineQueue.filter(q =>
+      !(q.payload.action === 'saveDaily' && q.payload.userId === payload.userId && q.payload.data?.fecha === payload.data.fecha)
+    );
+  } else if (payload.action === 'saveShoppingState') {
+    state.offlineQueue = state.offlineQueue.filter(q => q.payload.action !== 'saveShoppingState');
+  }
+  state.offlineQueue.push({ id: 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), payload, ts: Date.now() });
+  saveOfflineQueue();
+}
+
+async function postGas(payload, { queueOnFail = true } = {}) {
   if (!state.gasUrl) return null;
+  if (!navigator.onLine) {
+    if (queueOnFail) enqueueOffline(payload);
+    throw new Error('offline');
+  }
   state.pendingWrites++;
   try {
     const res = await fetch(state.gasUrl, {
@@ -52,11 +120,92 @@ async function postGas(payload) {
     const text = await res.text();
     let data = null;
     try { data = JSON.parse(text); } catch {}
-    if (data && data.version) state.syncVersion = String(data.version);
+    if (!data || data.status !== 'ok') throw new Error(data?.message || 'Error en servidor');
+    if (data.version) state.syncVersion = String(data.version);
+    updateSyncBadge();
     return data;
+  } catch (err) {
+    if (queueOnFail) enqueueOffline(payload);
+    throw err;
   } finally {
     state.pendingWrites = Math.max(0, state.pendingWrites - 1);
   }
+}
+
+let isFlushingQueue = false;
+async function flushOfflineQueue() {
+  if (!state.gasUrl || !navigator.onLine || isFlushingQueue || state.offlineQueue.length === 0) return true;
+  isFlushingQueue = true;
+  updateSyncBadge(`Subiendo (${state.offlineQueue.length})...`);
+  try {
+    while (state.offlineQueue.length > 0 && navigator.onLine) {
+      const item = state.offlineQueue[0];
+      try {
+        await postGas(item.payload, { queueOnFail: false });
+        state.offlineQueue.shift();
+        saveOfflineQueue();
+      } catch {
+        break;
+      }
+    }
+  } finally {
+    isFlushingQueue = false;
+    updateSyncBadge();
+  }
+  return state.offlineQueue.length === 0;
+}
+
+function getHoyForDate(dateStr) {
+  const found = state.diarioHist.find(d => d.fecha === dateStr);
+  return found ? { ...found } : emptyHoyFor(dateStr);
+}
+
+function getMealsForDate(dateStr) {
+  return state.mealsHist.filter(m => m.fecha === dateStr);
+}
+
+function renderDateBar() {
+  const label = document.getElementById('selectedDateLabel');
+  const jumpBtn = document.getElementById('jumpTodayBtn');
+  const nextBtn = document.getElementById('nextDayBtn');
+  const prevBtn = document.getElementById('prevDayBtn');
+  const titleEl = document.getElementById('mealsDayTitle');
+  const today = getLocalDateStr(0);
+  const minDate = getLocalDateStr(-14);
+  if (label) label.textContent = formatFriendlyDate(state.selectedDate);
+  if (jumpBtn) jumpBtn.classList.toggle('hidden', state.selectedDate === today);
+  if (nextBtn) nextBtn.disabled = (state.selectedDate >= today);
+  if (prevBtn) prevBtn.disabled = (state.selectedDate <= minDate);
+  if (titleEl) {
+    titleEl.textContent = state.selectedDate === today
+      ? 'Lo que has comido hoy'
+      : `Comidas (${formatFriendlyDate(state.selectedDate).replace('📅 ', '')})`;
+  }
+}
+
+function changeSelectedDate(deltaDays) {
+  const [y, m, d] = state.selectedDate.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + deltaDays);
+  const nextStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  const today = getLocalDateStr(0);
+  const minDate = getLocalDateStr(-14);
+  if (nextStr > today || nextStr < minDate) return;
+  state.selectedDate = nextStr;
+  state.hoy = getHoyForDate(state.selectedDate);
+  state.mealsToday = getMealsForDate(state.selectedDate);
+  renderDateBar();
+  renderHoy();
+  renderMeals();
+}
+
+function jumpToToday() {
+  state.selectedDate = getLocalDateStr(0);
+  state.hoy = getHoyForDate(state.selectedDate);
+  state.mealsToday = getMealsForDate(state.selectedDate);
+  renderDateBar();
+  renderHoy();
+  renderMeals();
 }
 
 function markAllTabsDirty() {
@@ -67,6 +216,7 @@ function renderActiveTabIfNeeded(force) {
   const tab = state.currentTab || 'hoy';
   if (!force && !state.dirtyTabs[tab]) return;
   if (tab === 'hoy') {
+    renderDateBar();
     renderHoy();
     renderMeals();
   } else if (tab === 'recetas') {
@@ -149,7 +299,7 @@ function pushNavState(info) {
 }
 
 function closeAllModalsSilent() {
-  const modalIds = ['recipeDetailModal', 'mealSheet', 'rescueModal', 'chefModal', 'settingsModal'];
+  const modalIds = ['recipeDetailModal', 'mealSheet', 'editMealModal', 'rescueModal', 'chefModal', 'settingsModal'];
   let closedAny = false;
   modalIds.forEach(id => {
     const el = document.getElementById(id);
@@ -290,14 +440,20 @@ function logoutUser() {
 }
 
 function loadUserLocalData() {
-  const today = new Date().toISOString().slice(0, 10);
-  const savedHoy = JSON.parse(localStorage.getItem(uKey('hoy')) || 'null');
-  state.hoy = (savedHoy && savedHoy.fecha === today) ? savedHoy : {
-    fecha: today, agua: 0, fibra: false, caminata: false, entreno: false, ceroAzucar: false, inflamacion: 0, transitoOk: false
-  };
+  const today = getLocalDateStr(0);
+  state.selectedDate = today;
   state.diarioHist = JSON.parse(localStorage.getItem(uKey('diario_hist')) || '[]');
-  const savedMeals = JSON.parse(localStorage.getItem(uKey('meals_today')) || '[]');
-  state.mealsToday = savedMeals.filter(m => m.fecha === today);
+  const savedHoy = JSON.parse(localStorage.getItem(uKey('hoy')) || 'null');
+  if (savedHoy && savedHoy.fecha === today && !state.diarioHist.some(d => d.fecha === today)) {
+    state.diarioHist.push(savedHoy);
+  }
+  state.hoy = getHoyForDate(today);
+
+  const savedMealsHist = JSON.parse(localStorage.getItem(uKey('meals_hist')) || 'null');
+  const legacyMealsToday = JSON.parse(localStorage.getItem(uKey('meals_today')) || '[]');
+  state.mealsHist = Array.isArray(savedMealsHist) ? savedMealsHist : legacyMealsToday;
+  state.mealsToday = getMealsForDate(today);
+
   state.progreso = JSON.parse(localStorage.getItem(uKey('progreso')) || '[]');
   state.escaneos = JSON.parse(localStorage.getItem(uKey('escaneos')) || '[]');
   state.labs = JSON.parse(localStorage.getItem(uKey('labs')) || '[]');
@@ -411,8 +567,11 @@ function checkGuideVisibility() {
 // --- REGISTRAR COMIDA (SÚPER RÁPIDO: 1 TOQUE O 1 FRASE IA) ---
 function openMealSheet(defaultTab) {
   state.mealModalTab = defaultTab || 'quick';
+  state.pendingAiMeal = null;
   const manualBox = document.getElementById('manualKcalFields');
   if (manualBox) manualBox.classList.add('hidden');
+  const previewBox = document.getElementById('aiMealPreviewBox');
+  if (previewBox) { previewBox.innerHTML = ''; previewBox.classList.add('hidden'); }
   document.getElementById('mealSheet').classList.remove('hidden'); pushNavState({ modal: 'meal' });
   switchMealModalTab(state.mealModalTab);
 }
@@ -465,15 +624,76 @@ function renderQuickMeals() {
   `).join('');
 }
 
+function confidenceBadgeHtml(conf) {
+  const c = String(conf || 'MEDIA').toUpperCase();
+  if (c === 'ALTA') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400">Precisión Alta</span>';
+  if (c === 'BAJA') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-400">Estimado Aprox.</span>';
+  return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-400">Precisión Media</span>';
+}
+
+function renderAiMealPreview(mult = 1) {
+  const box = document.getElementById('aiMealPreviewBox');
+  const est = state.pendingAiMeal;
+  if (!box || !est) return;
+  const kcal = Math.round((Number(est.baseKcal) || 0) * mult);
+  const prot = Math.round((Number(est.baseProt) || 0) * mult);
+  const items = Array.isArray(est.desglose) ? est.desglose : [];
+
+  box.innerHTML = `
+    <div class="flex items-center justify-between gap-2">
+      <strong class="text-xs sm:text-sm text-main truncate">${est.alimento}</strong>
+      ${confidenceBadgeHtml(est.confianza)}
+    </div>
+    ${items.length ? `
+      <div class="space-y-1 text-[11px] bg-black/15 rounded-xl p-2.5">
+        ${items.map(d => `
+          <div class="flex justify-between gap-2 text-muted">
+            <span class="truncate">${d.item}${d.porcion ? ` <span class="opacity-75">(${d.porcion})</span>` : ''}</span>
+            <span class="shrink-0 tabular-nums text-main font-semibold">${Math.round((d.kcal || 0) * mult)} cal · ${Math.round((d.prot || 0) * mult)}g</span>
+          </div>`).join('')}
+      </div>` : ''}
+    ${est.nota_calculo ? `<p class="text-[11px] text-muted leading-snug">📌 ${est.nota_calculo}</p>` : ''}
+    <div class="grid grid-cols-4 gap-1.5">
+      ${[0.5, 0.75, 1, 1.5].map(m => `
+        <button type="button" onclick="window.app.scaleAiMeal(${m})" class="pressable py-1.5 rounded-lg text-[11px] font-bold ${mult === m ? 'btn-primary' : 'card text-muted'}">${m === 0.5 ? '½' : m === 0.75 ? '¾' : m + 'x'}</button>
+      `).join('')}
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <div><label class="text-[10px] text-muted block mb-0.5">Total Calorías (editable)</label><input id="aiPreviewKcal" type="number" min="0" value="${kcal}" class="w-full px-2.5 py-2 text-sm font-bold" /></div>
+      <div><label class="text-[10px] text-muted block mb-0.5">Proteína g (editable)</label><input id="aiPreviewProt" type="number" min="0" value="${prot}" class="w-full px-2.5 py-2 text-sm font-bold" /></div>
+    </div>
+    <button type="button" onclick="window.app.confirmAiMeal()" class="pressable w-full btn-emerald font-bold text-sm py-3 rounded-xl">✅ Confirmar y Guardar</button>
+  `;
+  box.classList.remove('hidden');
+}
+
+function scaleAiMeal(mult) {
+  renderAiMealPreview(mult);
+}
+
+async function confirmAiMeal() {
+  const est = state.pendingAiMeal;
+  if (!est) return;
+  const alimento = est.alimento || document.getElementById('mealNameInput').value.trim();
+  const momento = document.getElementById('mealMomentoInput').value;
+  const kcal = Math.max(0, Number(document.getElementById('aiPreviewKcal')?.value) || 0);
+  const prot = Math.max(0, Number(document.getElementById('aiPreviewProt')?.value) || 0);
+  if (!alimento) return toast('Falta el nombre del alimento');
+  await pushMealLog({ momento, alimento, kcal, prot });
+  document.getElementById('mealNameInput').value = '';
+  state.pendingAiMeal = null;
+  closeMealSheet();
+  toast(`Guardado: ${alimento} (+${kcal} cal) ✓`);
+}
+
 async function quickSaveMealWithAI() {
   const input = document.getElementById('mealNameInput');
   const text = input.value.trim();
-  const momento = document.getElementById('mealMomentoInput').value;
   if (!text) return toast('Escribe qué comiste primero');
   if (!state.gasUrl) return toast('Falta configurar el enlace /exec');
 
   const btn = document.getElementById('aiQuickSaveBtn');
-  btn.textContent = 'Calculando y guardando...'; btn.disabled = true;
+  btn.textContent = 'Analizando ingredientes...'; btn.disabled = true;
   try {
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -481,20 +701,22 @@ async function quickSaveMealWithAI() {
     });
     const data = await res.json();
     if (data.status === 'ok' && data.est) {
-      const alimento = data.est.alimento || text;
-      const kcal = Number(data.est.kcal) || 0;
-      const prot = Number(data.est.prot) || 0;
-      await pushMealLog({ momento, alimento, kcal, prot });
-      input.value = '';
-      closeMealSheet();
-      toast(`Guardado: ${alimento} (+${kcal} cal) ✓`);
+      state.pendingAiMeal = {
+        alimento: data.est.alimento || text,
+        baseKcal: Number(data.est.kcal) || 0,
+        baseProt: Number(data.est.prot) || 0,
+        confianza: data.est.confianza || 'MEDIA',
+        nota_calculo: data.est.nota_calculo || '',
+        desglose: Array.isArray(data.est.desglose) ? data.est.desglose : []
+      };
+      renderAiMealPreview(1);
     } else {
-      toast('No se pudo calcular; prueba elegir de la lista de 1 toque');
+      toast('No se pudo calcular; revisa tu conexión o usa 1 toque');
     }
   } catch {
     toast('Error de conexión con la IA');
   } finally {
-    btn.textContent = '✨ Calcular y Guardar Automático';
+    btn.textContent = '✨ Calcular Calorías Exactas con IA';
     btn.disabled = false;
   }
 }
@@ -566,14 +788,15 @@ function renderMeals() {
   }
 
   list.innerHTML = state.mealsToday.map((m, idx) => `
-    <div class="card-soft p-3 flex items-center justify-between gap-2.5">
+    <div class="card-soft p-3 flex items-center justify-between gap-2">
       <div class="min-w-0">
         <div class="text-sm font-semibold text-main truncate">${m.alimento}</div>
         <div class="text-xs text-muted mt-0.5">${m.momento} · ${m.hora || ''} · <span class="text-emerald-400 font-medium">${m.prot}g prot</span></div>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0">
         <span class="text-sm font-bold text-main tabular-nums">${m.kcal} <span class="text-[11px] font-normal text-muted">cal</span></span>
-        <button onclick="window.app.removeMealLocal(${idx})" class="w-7 h-7 rounded-full card text-muted hover:text-rose-500 flex items-center justify-center text-xs">✕</button>
+        <button onclick="window.app.openEditMealModal(${idx})" class="pressable w-7 h-7 rounded-full card text-sky-400 flex items-center justify-center text-xs" title="Editar">✎</button>
+        <button onclick="window.app.removeMealLocal(${idx})" class="pressable w-7 h-7 rounded-full card text-muted hover:text-rose-500 flex items-center justify-center text-xs" title="Borrar">✕</button>
       </div>
     </div>
   `).join('');
@@ -617,11 +840,18 @@ async function addMealManual() {
   toast(`+${kcal} calorías registradas ✓`);
 }
 
+function persistMealsLocal() {
+  localStorage.setItem(uKey('meals_hist'), JSON.stringify(state.mealsHist));
+  localStorage.setItem(uKey('meals_today'), JSON.stringify(getMealsForDate(getLocalDateStr(0))));
+}
+
 async function pushMealLog(m) {
   const now = new Date();
-  const entry = { id: 'm_' + Date.now(), fecha: now.toISOString().slice(0, 10), hora: now.toTimeString().slice(0, 5), ...m };
-  state.mealsToday.unshift(entry);
-  localStorage.setItem(uKey('meals_today'), JSON.stringify(state.mealsToday));
+  const targetDate = m.fecha || state.selectedDate || getLocalDateStr(0);
+  const entry = { id: 'm_' + Date.now(), fecha: targetDate, hora: now.toTimeString().slice(0, 5), ...m };
+  state.mealsHist.unshift(entry);
+  state.mealsToday = getMealsForDate(state.selectedDate);
+  persistMealsLocal();
   const recents = JSON.parse(localStorage.getItem(uKey('recent_meals')) || '[]').filter(x => x.alimento !== entry.alimento);
   recents.unshift({ momento: entry.momento, alimento: entry.alimento, kcal: entry.kcal, prot: entry.prot });
   localStorage.setItem(uKey('recent_meals'), JSON.stringify(recents.slice(0, 8)));
@@ -633,13 +863,76 @@ async function pushMealLog(m) {
   }
 }
 
+function openEditMealModal(idx) {
+  const m = state.mealsToday[idx];
+  if (!m) return;
+  state.editingMeal = {
+    idx,
+    fecha: m.fecha,
+    oldAlimento: m.alimento,
+    oldKcal: Number(m.kcal) || 0,
+    baseKcal: Number(m.kcal) || 0,
+    baseProt: Number(m.prot) || 0,
+    ref: m
+  };
+  document.getElementById('editMealName').value = m.alimento;
+  document.getElementById('editMealMomento').value = m.momento || 'Comida';
+  document.getElementById('editMealKcal').value = m.kcal;
+  document.getElementById('editMealProt').value = m.prot;
+  document.getElementById('editMealModal').classList.remove('hidden');
+  pushNavState({ modal: 'editMeal' });
+}
+
+function closeEditMealModal() {
+  document.getElementById('editMealModal').classList.add('hidden');
+  state.editingMeal = null;
+}
+
+function scaleEditMeal(mult) {
+  if (!state.editingMeal) return;
+  document.getElementById('editMealKcal').value = Math.round(state.editingMeal.baseKcal * mult);
+  document.getElementById('editMealProt').value = Math.round(state.editingMeal.baseProt * mult);
+}
+
+async function saveEditedMeal() {
+  const ed = state.editingMeal;
+  if (!ed) return;
+  const alimento = document.getElementById('editMealName').value.trim();
+  const momento = document.getElementById('editMealMomento').value;
+  const kcal = Math.max(0, Number(document.getElementById('editMealKcal').value) || 0);
+  const prot = Math.max(0, Number(document.getElementById('editMealProt').value) || 0);
+  if (!alimento) return toast('Escribe el nombre del alimento');
+
+  ed.ref.alimento = alimento;
+  ed.ref.momento = momento;
+  ed.ref.kcal = kcal;
+  ed.ref.prot = prot;
+  state.mealsToday = getMealsForDate(state.selectedDate);
+  persistMealsLocal();
+  renderMeals();
+  closeEditMealModal();
+  toast('Comida actualizada ✓');
+
+  if (state.gasUrl) {
+    try {
+      await postGas({
+        action: 'updateMealLog',
+        userId: state.currentUserId,
+        data: { fecha: ed.fecha, oldAlimento: ed.oldAlimento, oldKcal: ed.oldKcal, momento, alimento, kcal, prot }
+      });
+    } catch {}
+  }
+}
+
 async function removeMealLocal(idx) {
   const removed = state.mealsToday[idx];
-  state.mealsToday.splice(idx, 1);
-  localStorage.setItem(uKey('meals_today'), JSON.stringify(state.mealsToday));
-
+  if (!removed) return;
+  const histIdx = state.mealsHist.indexOf(removed);
+  if (histIdx >= 0) state.mealsHist.splice(histIdx, 1);
+  state.mealsToday = getMealsForDate(state.selectedDate);
+  persistMealsLocal();
   renderMeals();
-  if (state.gasUrl && removed) {
+  if (state.gasUrl) {
     try {
       await postGas({ action: 'deleteMealLog', userId: state.currentUserId, data: removed });
     } catch {}
@@ -689,22 +982,27 @@ function setInflamacion(val) { state.hoy.inflamacion = val; saveHoy(); }
 function toggleTransito() { state.hoy.transitoOk = !state.hoy.transitoOk; saveHoy(); }
 
 function saveHoy() {
-  localStorage.setItem(uKey('hoy'), JSON.stringify(state.hoy));
+  state.hoy.fecha = state.selectedDate || getLocalDateStr(0);
+  if (state.hoy.fecha === getLocalDateStr(0)) {
+    localStorage.setItem(uKey('hoy'), JSON.stringify(state.hoy));
+  }
   const idx = state.diarioHist.findIndex(d => d.fecha === state.hoy.fecha);
   if (idx >= 0) state.diarioHist[idx] = { ...state.hoy };
   else state.diarioHist.push({ ...state.hoy });
-  state.diarioHist = state.diarioHist.slice(-14);
+  state.diarioHist.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  state.diarioHist = state.diarioHist.slice(-20);
   localStorage.setItem(uKey('diario_hist'), JSON.stringify(state.diarioHist));
   renderHoy();
   if (!state.gasUrl) return;
-  document.getElementById('syncBadge').textContent = 'Guardando...';
+  updateSyncBadge('Guardando...');
+  const snapshot = { ...state.hoy };
   clearTimeout(state.hoySyncTimer);
   state.hoySyncTimer = setTimeout(async () => {
     try {
-      await postGas({ action: 'saveDaily', userId: state.currentUserId, data: state.hoy });
-      document.getElementById('syncBadge').textContent = 'Guardado ✓';
+      await postGas({ action: 'saveDaily', userId: state.currentUserId, data: snapshot });
+      updateSyncBadge();
     } catch {
-      document.getElementById('syncBadge').textContent = 'Local';
+      updateSyncBadge();
     }
   }, 650);
 }
@@ -818,28 +1116,8 @@ async function analyzeWithGemini(base64) {
     }
 
     const r = data.result;
-    const kcal = Number(r.kcal) || 0;
-    const prot = Number(r.prot) || 0;
-    const colors = {
-      VERDE: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35',
-      AMARILLO: 'bg-amber-500/15 text-amber-400 border-amber-500/35',
-      ROJO: 'bg-rose-500/15 text-rose-400 border-rose-500/35'
-    };
-    const safeTitle = String(r.producto || 'Platillo escaneado').replace(/'/g, "\\'");
-    box.innerHTML = `
-      <div class="flex items-center justify-between gap-2"><h3 class="font-bold text-base text-main">${r.producto}</h3><span class="px-3 py-1 rounded-full text-xs font-bold border ${colors[r.veredicto] || colors.AMARILLO}">${r.veredicto}</span></div>
-      ${kcal > 0 ? `<div class="grid grid-cols-2 gap-2 text-center"><div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Calorías aprox.</span><strong class="text-base text-sky-400">${kcal} cal</strong></div><div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Proteína aprox.</span><strong class="text-base text-emerald-400">${prot} g</strong></div></div>` : ''}
-      <p class="text-sm text-main leading-relaxed">${r.resumen}</p>
-      ${r.alertas && r.alertas.length ? `<div class="flex flex-wrap gap-1.5">${r.alertas.map(a => `<span class="text-xs px-2.5 py-1 rounded-lg card-soft text-main">${a}</span>`).join('')}</div>` : ''}
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
-        <div class="card-soft p-3"><span class="text-muted block mb-0.5">Recomendación</span><strong class="text-main">${r.porcion}</strong></div>
-        <div class="card-soft p-3"><span class="text-muted block mb-0.5">Alternativa</span><strong class="text-sky-400">${r.sustituto}</strong></div>
-      </div>
-      <div class="flex gap-2 pt-2">
-        ${kcal > 0 ? `<button onclick="window.app.pickRecipeForMeal('${safeTitle}','Comida',${kcal},${prot})" class="pressable flex-1 btn-emerald font-bold text-xs sm:text-sm py-3 rounded-xl">+ Guardar en Hoy (${kcal} cal)</button>` : ''}
-        <button onclick="window.app.retryLastScan()" class="pressable px-4 py-3 rounded-xl card-soft text-main font-bold text-xs">🔄 Reanalizar</button>
-      </div>`;
-    box.classList.remove('hidden');
+    state.pendingScanResult = { ...r, baseKcal: Number(r.kcal) || 0, baseProt: Number(r.prot) || 0, mult: 1 };
+    renderScanResultBox(1);
     state.escaneos.unshift({ fecha: 'Ahora', modo: state.scanMode, ...r });
     localStorage.setItem(uKey('escaneos'), JSON.stringify(state.escaneos.slice(0, 15)));
     renderScanHistory();
@@ -855,6 +1133,72 @@ async function analyzeWithGemini(base64) {
   } finally {
     if (retryBtn) { retryBtn.disabled = false; retryBtn.textContent = '🔄 Reintentar con esta misma foto'; }
   }
+}
+
+function renderScanResultBox(mult = 1) {
+  const box = document.getElementById('scanResultBox');
+  const r = state.pendingScanResult;
+  if (!box || !r) return;
+  r.mult = mult;
+  const kcal = Math.round((r.baseKcal || 0) * mult);
+  const prot = Math.round((r.baseProt || 0) * mult);
+  const colors = {
+    VERDE: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35',
+    AMARILLO: 'bg-amber-500/15 text-amber-400 border-amber-500/35',
+    ROJO: 'bg-rose-500/15 text-rose-400 border-rose-500/35'
+  };
+  const items = Array.isArray(r.desglose) ? r.desglose : [];
+  box.innerHTML = `
+    <div class="flex items-center justify-between gap-2">
+      <h3 class="font-bold text-base text-main">${r.producto}</h3>
+      <div class="flex items-center gap-1.5 shrink-0">
+        ${r.confianza ? confidenceBadgeHtml(r.confianza) : ''}
+        <span class="px-3 py-1 rounded-full text-xs font-bold border ${colors[r.veredicto] || colors.AMARILLO}">${r.veredicto}</span>
+      </div>
+    </div>
+    ${r.baseKcal > 0 ? `
+      <div class="grid grid-cols-2 gap-2 text-center">
+        <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Calorías (${mult === 0.5 ? '½' : mult === 0.75 ? '¾' : mult + 'x'})</span><strong class="text-base text-sky-400">${kcal} cal</strong></div>
+        <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Proteína</span><strong class="text-base text-emerald-400">${prot} g</strong></div>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5">
+        ${[0.5, 0.75, 1, 1.5].map(m => `
+          <button type="button" onclick="window.app.scaleScanResult(${m})" class="pressable py-1.5 rounded-lg text-[11px] font-bold ${mult === m ? 'btn-primary' : 'card-soft text-muted'}">${m === 0.5 ? '½' : m === 0.75 ? '¾' : m + 'x'}</button>
+        `).join('')}
+      </div>` : ''}
+    ${items.length ? `
+      <div class="space-y-1 text-[11px] card-soft p-2.5">
+        <div class="font-bold text-main mb-1">Desglose por ingrediente:</div>
+        ${items.map(d => `
+          <div class="flex justify-between gap-2 text-muted">
+            <span class="truncate">${d.item}${d.porcion ? ` (${d.porcion})` : ''}</span>
+            <span class="shrink-0 tabular-nums text-main font-semibold">${Math.round((d.kcal || 0) * mult)} cal · ${Math.round((d.prot || 0) * mult)}g</span>
+          </div>`).join('')}
+      </div>` : ''}
+    ${r.nota_calculo ? `<p class="text-[11px] text-muted leading-snug">📌 ${r.nota_calculo}</p>` : ''}
+    <p class="text-sm text-main leading-relaxed">${r.resumen}</p>
+    ${r.alertas && r.alertas.length ? `<div class="flex flex-wrap gap-1.5">${r.alertas.map(a => `<span class="text-xs px-2.5 py-1 rounded-lg card-soft text-main">${a}</span>`).join('')}</div>` : ''}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+      <div class="card-soft p-3"><span class="text-muted block mb-0.5">Recomendación</span><strong class="text-main">${r.porcion}</strong></div>
+      <div class="card-soft p-3"><span class="text-muted block mb-0.5">Alternativa</span><strong class="text-sky-400">${r.sustituto}</strong></div>
+    </div>
+    <div class="flex gap-2 pt-2">
+      ${r.baseKcal > 0 ? `<button onclick="window.app.saveScanToHoy()" class="pressable flex-1 btn-emerald font-bold text-xs sm:text-sm py-3 rounded-xl">+ Guardar (${kcal} cal)</button>` : ''}
+      <button onclick="window.app.retryLastScan()" class="pressable px-4 py-3 rounded-xl card-soft text-main font-bold text-xs">🔄 Reanalizar</button>
+    </div>`;
+  box.classList.remove('hidden');
+}
+
+function scaleScanResult(mult) {
+  renderScanResultBox(mult);
+}
+
+async function saveScanToHoy() {
+  const r = state.pendingScanResult;
+  if (!r) return;
+  const kcal = Math.round((r.baseKcal || 0) * (r.mult || 1));
+  const prot = Math.round((r.baseProt || 0) * (r.mult || 1));
+  await pickRecipeForMeal(r.producto || 'Platillo escaneado', 'Comida', kcal, prot);
 }
 
 function renderScanHistory() {
@@ -1017,10 +1361,7 @@ async function savePendingAiRecipe() {
   localStorage.setItem('nutri_custom_recipes', JSON.stringify(state.customRecipes));
   renderRecipes(); closeChefModal(); toast('Receta guardada ✓');
   try {
-    await fetch(state.gasUrl, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'saveCustomRecipe', userId: state.currentUserId, recipe: r })
-    });
+    await postGas({ action: 'saveCustomRecipe', userId: state.currentUserId, recipe: r });
   } catch {}
 }
 
@@ -1119,12 +1460,9 @@ function renderShopping() {
 async function saveShoppingLog() {
   const total = state.shoppingItems.reduce((a, i) => a + (Number(i.price) || 0), 0);
   try {
-    await fetch(state.gasUrl, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'saveShoppingLog', userId: state.currentUserId, data: { presupuesto: state.superBudget, total, articulos: state.shoppingItems.length, notas: 'Compra semanal' } })
-    });
+    await postGas({ action: 'saveShoppingLog', userId: state.currentUserId, data: { presupuesto: state.superBudget, total, articulos: state.shoppingItems.length, notas: 'Compra semanal' } });
     toast(`Gasto de $${total} guardado en Sheets ✓`);
-  } catch { toast('Guardado localmente'); }
+  } catch { toast('En cola offline · se subirá al reconectar'); }
 }
 
 // --- PROGRESO + GRÁFICAS + LABS ---
@@ -1157,10 +1495,13 @@ function renderProgress() {
   const pct = Math.max(4, Math.min(100, ((u.startWeight - latest) / denom) * 100));
   document.getElementById('weightBar').style.width = pct + '%';
 
-  document.getElementById('weightHistory').innerHTML = state.progreso.map(p => `
-    <div class="card p-4 flex justify-between items-center">
-      <div><div class="text-sm font-bold text-main tabular-nums">${p.peso} kg ${p.cintura ? `<span class="text-xs font-normal text-muted">· Cintura ${p.cintura} cm</span>` : ''}</div>${p.notas ? `<div class="text-xs text-muted mt-0.5">${p.notas}</div>` : ''}</div>
-      <span class="text-xs text-muted tabular-nums">${p.fecha}</span>
+  document.getElementById('weightHistory').innerHTML = state.progreso.map((p, idx) => `
+    <div class="card p-4 flex justify-between items-center gap-2">
+      <div class="min-w-0"><div class="text-sm font-bold text-main tabular-nums">${p.peso} kg ${p.cintura ? `<span class="text-xs font-normal text-muted">· Cintura ${p.cintura} cm</span>` : ''}</div>${p.notas ? `<div class="text-xs text-muted mt-0.5 truncate">${p.notas}</div>` : ''}</div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs text-muted tabular-nums">${p.fecha}</span>
+        <button onclick="window.app.deleteWeight(${idx})" class="pressable w-7 h-7 rounded-full card-soft text-muted hover:text-rose-500 flex items-center justify-center text-xs" title="Borrar pesaje">✕</button>
+      </div>
     </div>`).join('');
   renderCharts();
 }
@@ -1170,18 +1511,27 @@ async function saveWeight() {
   const cintura = parseFloat(document.getElementById('inputCintura').value) || null;
   const notas = document.getElementById('inputNotas').value.trim();
   if (!peso) return toast('Ingresa tu peso en kg');
-  const entry = { fecha: new Date().toISOString().slice(0, 10), peso, cintura, notas };
+  const entry = { fecha: getLocalDateStr(0), peso, cintura, notas };
   state.progreso.unshift(entry);
   localStorage.setItem(uKey('progreso'), JSON.stringify(state.progreso));
   renderProgress();
   document.getElementById('inputPeso').value = ''; document.getElementById('inputCintura').value = ''; document.getElementById('inputNotas').value = '';
   try {
-    await fetch(state.gasUrl, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'saveProgress', userId: state.currentUserId, data: entry })
-    });
+    await postGas({ action: 'saveProgress', userId: state.currentUserId, data: entry });
     toast('Guardado en Sheets ✓');
-  } catch { toast('Guardado localmente'); }
+  } catch { toast('Guardado en cola offline'); }
+}
+
+async function deleteWeight(idx) {
+  const removed = state.progreso[idx];
+  if (!removed || !confirm(`¿Borrar pesaje de ${removed.peso} kg (${removed.fecha})?`)) return;
+  state.progreso.splice(idx, 1);
+  localStorage.setItem(uKey('progreso'), JSON.stringify(state.progreso));
+  renderProgress();
+  try {
+    await postGas({ action: 'deleteProgress', userId: state.currentUserId, data: removed });
+    toast('Pesaje eliminado ✓');
+  } catch { toast('Eliminado (en cola offline)'); }
 }
 
 function labStatusBadge(key, val) {
@@ -1196,9 +1546,15 @@ function labStatusBadge(key, val) {
 function renderLabs() {
   const el = document.getElementById('labsHistory');
   if (!state.labs.length) { el.innerHTML = '<p class="text-xs text-muted text-center py-6">Aún no has guardado estudios de laboratorio.</p>'; return; }
-  el.innerHTML = state.labs.map(l => `
+  el.innerHTML = state.labs.map((l, idx) => `
     <div class="card p-4 space-y-3">
-      <div class="flex justify-between border-b border-[var(--border)] pb-2"><span class="text-xs font-bold text-sky-400">Estudio Clínico</span><span class="text-xs text-muted tabular-nums">${l.fecha}</span></div>
+      <div class="flex justify-between items-center border-b border-[var(--border)] pb-2">
+        <span class="text-xs font-bold text-sky-400">Estudio Clínico</span>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-muted tabular-nums">${l.fecha}</span>
+          <button onclick="window.app.deleteLab(${idx})" class="pressable w-6 h-6 rounded-full card-soft text-muted hover:text-rose-500 flex items-center justify-center text-xs" title="Borrar estudio">✕</button>
+        </div>
+      </div>
       <div class="grid grid-cols-2 gap-2.5 text-xs">
         ${['glucosa', 'trigliceridos', 'colesterol', 'alt', 'ast', 'hba1c'].map(k => l[k] !== null && l[k] !== '' ? `<div class="card-soft p-2.5 flex justify-between items-center"><div><span class="text-muted block text-[11px]">${LAB_REFS[k].label}</span><strong class="text-main text-sm tabular-nums">${l[k]}</strong></div><div class="text-[11px]">${labStatusBadge(k, l[k])}</div></div>` : '').join('')}
       </div>
@@ -1207,7 +1563,7 @@ function renderLabs() {
 
 async function saveLab() {
   const entry = {
-    fecha: document.getElementById('labFecha').value || new Date().toISOString().slice(0, 10),
+    fecha: document.getElementById('labFecha').value || getLocalDateStr(0),
     glucosa: document.getElementById('labGlucosa').value ? Number(document.getElementById('labGlucosa').value) : null,
     trigliceridos: document.getElementById('labTrig').value ? Number(document.getElementById('labTrig').value) : null,
     colesterol: document.getElementById('labCol').value ? Number(document.getElementById('labCol').value) : null,
@@ -1222,12 +1578,21 @@ async function saveLab() {
   renderLabs();
   ['labGlucosa', 'labTrig', 'labCol', 'labAlt', 'labAst', 'labHba1c', 'labNotas'].forEach(id => { document.getElementById(id).value = ''; });
   try {
-    await fetch(state.gasUrl, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'saveLab', userId: state.currentUserId, data: entry })
-    });
+    await postGas({ action: 'saveLab', userId: state.currentUserId, data: entry });
     toast('Estudios guardados ✓');
-  } catch { toast('Guardado localmente'); }
+  } catch { toast('Guardado en cola offline'); }
+}
+
+async function deleteLab(idx) {
+  const removed = state.labs[idx];
+  if (!removed || !confirm(`¿Borrar estudio del ${removed.fecha}?`)) return;
+  state.labs.splice(idx, 1);
+  localStorage.setItem(uKey('labs'), JSON.stringify(state.labs));
+  renderLabs();
+  try {
+    await postGas({ action: 'deleteLab', userId: state.currentUserId, data: removed });
+    toast('Estudio eliminado ✓');
+  } catch { toast('Eliminado (en cola offline)'); }
 }
 
 // --- SETTINGS ---
@@ -1272,20 +1637,22 @@ async function saveSettings() {
   renderHoy(); renderMeals(); renderProgress();
 
   try {
-    await fetch(state.gasUrl, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'updateUser', userId: u.id, data: u })
-    });
+    await postGas({ action: 'updateUser', userId: u.id, data: u });
     toast('Perfil actualizado ✓');
-  } catch { toast('Perfil guardado localmente'); }
+  } catch { toast('Perfil guardado en cola offline'); }
 }
 
 async function syncFromServer(force) {
   if (!state.gasUrl || !state.currentUserId) return;
   if (!force && state.pendingWrites > 0) return;
 
-  const badge = document.getElementById('syncBadge');
-  if (force && badge) badge.textContent = 'Sincronizando...';
+  // 1. Subir primero cualquier cambio pendiente offline para jamás sobrescribirlo
+  if (state.offlineQueue.length > 0) {
+    const flushed = await flushOfflineQueue();
+    if (!flushed) return;
+  }
+
+  if (force) updateSyncBadge('Sincronizando...');
 
   try {
     const vParam = (!force && state.syncVersion) ? `&v=${encodeURIComponent(state.syncVersion)}` : '';
@@ -1296,7 +1663,7 @@ async function syncFromServer(force) {
     if (data.status === 'ok') {
       if (data.version) state.syncVersion = String(data.version);
       if (data.unchanged) {
-        if (badge) badge.textContent = 'Guardado ✓';
+        updateSyncBadge();
         return;
       }
 
@@ -1306,11 +1673,21 @@ async function syncFromServer(force) {
         state.users = data.users.map(u => ({ ...u, ...(prefs[u.id] || { theme: 'dark', fontSize: 'compact' }) }));
         localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
       }
-      state.hoy = data.hoy;
       if (data.diarioHist) state.diarioHist = data.diarioHist;
-      if (data.mealsToday) state.mealsToday = data.mealsToday;
-      state.progreso = data.progreso;
-      state.escaneos = data.escaneos;
+      if (data.hoy && !state.diarioHist.some(d => d.fecha === data.hoy.fecha)) {
+        state.diarioHist.push(data.hoy);
+      }
+      state.hoy = getHoyForDate(state.selectedDate);
+
+      if (Array.isArray(data.mealsHist)) {
+        state.mealsHist = data.mealsHist;
+      } else if (Array.isArray(data.mealsToday)) {
+        state.mealsHist = data.mealsToday;
+      }
+      state.mealsToday = getMealsForDate(state.selectedDate);
+
+      state.progreso = data.progreso || [];
+      state.escaneos = data.escaneos || [];
       if (data.customRecipes) state.customRecipes = data.customRecipes;
       if (data.labs) state.labs = data.labs;
       if (data.shoppingState && Array.isArray(data.shoppingState.items)) {
@@ -1320,9 +1697,9 @@ async function syncFromServer(force) {
         localStorage.setItem('nutri_super_budget', String(state.superBudget));
       }
 
-      localStorage.setItem(uKey('hoy'), JSON.stringify(state.hoy));
+      localStorage.setItem(uKey('hoy'), JSON.stringify(getHoyForDate(getLocalDateStr(0))));
       localStorage.setItem(uKey('diario_hist'), JSON.stringify(state.diarioHist));
-      localStorage.setItem(uKey('meals_today'), JSON.stringify(state.mealsToday));
+      persistMealsLocal();
       localStorage.setItem(uKey('progreso'), JSON.stringify(state.progreso));
       localStorage.setItem(uKey('escaneos'), JSON.stringify(state.escaneos));
       localStorage.setItem('nutri_custom_recipes', JSON.stringify(state.customRecipes));
@@ -1335,10 +1712,10 @@ async function syncFromServer(force) {
 
       markAllTabsDirty();
       renderActiveTabIfNeeded(true);
-      if (badge) badge.textContent = 'Guardado ✓';
+      updateSyncBadge();
     }
   } catch {
-    if (badge) badge.textContent = 'Local';
+    updateSyncBadge(state.offlineQueue.length ? `Pendiente (${state.offlineQueue.length})` : 'Local');
   }
 }
 
@@ -1382,7 +1759,10 @@ window.app = {
   generateAiRecipe, savePendingAiRecipe, setSemaforoCat, renderSemaforo,
   updateBudget, updateItemPrice, toggleShop, removeShopItem, addCustomShopItem,
   resetShopping, saveShoppingLog, setActiveChart, saveWeight, saveLab,
-  openSettings, closeSettings, saveSettings, manualSync
+  openSettings, closeSettings, saveSettings, manualSync,
+  changeSelectedDate, jumpToToday, scaleAiMeal, confirmAiMeal,
+  openEditMealModal, closeEditMealModal, scaleEditMeal, saveEditedMeal,
+  scaleScanResult, saveScanToHoy, deleteWeight, deleteLab
 };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
