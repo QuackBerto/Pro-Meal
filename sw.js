@@ -1,12 +1,12 @@
-const CACHE_NAME = 'nutriplan-v9.1';
+const CACHE_NAME = 'nutriplan-v9.2';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/styles.css?v=9.1',
+  './css/styles.css?v=9.2',
   './js/data.js',
   './js/charts.js',
-  './js/app.js?v=9.1'
+  './js/app.js?v=9.2'
 ];
 
 self.addEventListener('install', e => {

@@ -6,7 +6,7 @@ function loadDefaultShopping() {
 }
 
 const state = {
-  gasUrl: localStorage.getItem('nutri_gas_url') || DEFAULT_GAS_URL,
+  gasUrl: DEFAULT_GAS_URL,
   users: JSON.parse(localStorage.getItem('nutri_users_v8') || 'null') || DEFAULT_USERS,
   currentUserId: null,
   selectedLoginUserId: null,
@@ -1297,11 +1297,26 @@ async function manualSync() {
   toast('Datos actualizados ✓');
 }
 
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && state.currentUserId) {
-    syncFromServer();
+let isSyncing = false;
+
+async function autoSyncSafe() {
+  if (!state.currentUserId || isSyncing || document.visibilityState !== 'visible') return;
+  const tag = document.activeElement ? document.activeElement.tagName : '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  isSyncing = true;
+  try {
+    await syncFromServer();
+  } finally {
+    isSyncing = false;
   }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') autoSyncSafe();
 });
+window.addEventListener('focus', autoSyncSafe);
+window.addEventListener('online', autoSyncSafe);
+setInterval(autoSyncSafe, 30000);
 
 window.app = {
   selectLoginUser, backToUsers, pressPin, backspacePin, logoutUser,
