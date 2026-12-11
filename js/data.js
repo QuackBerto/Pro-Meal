@@ -1,9 +1,10 @@
-// Datos base de NutriPlan Pro v8
+// Datos base de NutriPlan Pro v10.0
 export const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzaNefAA9szElDITz1Im4eS6RmlrbGv9sbC6gm3_flGa9aG_yYLmSJGJs3BJFbgKX9QOg/exec';
 
 export const DEFAULT_USERS = [
   { id: 'u1', name: 'Usuario 1', pin: '1234', kcalGoal: 2100, waterGoal: 3000, startWeight: 98, goalWeight: 88, theme: 'dark', fontSize: 'compact' },
-  { id: 'u2', name: 'Usuario 2', pin: '5678', kcalGoal: 1800, waterGoal: 2500, startWeight: 75, goalWeight: 68, theme: 'light', fontSize: 'normal' }
+  { id: 'u2', name: 'Usuario 2', pin: '5678', kcalGoal: 1800, waterGoal: 2500, startWeight: 75, goalWeight: 68, theme: 'light', fontSize: 'compact' },
+  { id: 'u3', name: 'Usuario 3', pin: '9012', kcalGoal: 2000, waterGoal: 2500, startWeight: 70, goalWeight: 65, theme: 'dark', fontSize: 'compact' }
 ];
 
 export const HABITS = [
