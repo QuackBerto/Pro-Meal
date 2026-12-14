@@ -1,5 +1,6 @@
-import { DEFAULT_GAS_URL, DEFAULT_USERS, HABITS, RESCUE_GUIDES, CATEGORY_THEME, BASE_SHOPPING_CATALOG, RECIPES, QUICK_MEALS, SEMAFORO, LAB_REFS } from './data.js';
-import { renderLineChart } from './charts.js';
+import { DEFAULT_GAS_URL, DEFAULT_USERS, MEAL_SLOTS, HABITS, DEFAULT_COMBOS, RESCUE_GUIDES, CATEGORY_THEME, BASE_SHOPPING_CATALOG, RECIPES, SEMAFORO, LAB_REFS } from './data.js';
+import { FOODS_DB, FOOD_CATEGORIES, findFoodById, searchFoods, computeFoodMacros } from './foods.js';
+import { renderLineChart, renderWeeklyCalorieBars } from './charts.js';
 
 function loadDefaultShopping() {
   return BASE_SHOPPING_CATALOG.map(item => ({ ...item, checked: false }));
@@ -13,7 +14,7 @@ function loadMergedUsers() {
   DEFAULT_USERS.forEach(du => {
     if (!byId[du.id]) saved.push({ ...du });
   });
-  return saved;
+  return saved.map(u => ({ simpleMode: false, telegramChatId: '', ...u }));
 }
 
 function getLocalDateStr(offsetDays = 0) {
@@ -36,6 +37,12 @@ function formatFriendlyDate(dateStr) {
   return shortStr;
 }
 
+function getShortDayLetter(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return ['D', 'L', 'M', 'X', 'J', 'V', 'S'][dt.getDay()];
+}
+
 function emptyHoyFor(dateStr) {
   return { fecha: dateStr, agua: 0, fibra: false, caminata: false, entreno: false, ceroAzucar: false };
 }
@@ -46,6 +53,39 @@ function triggerPop(elId) {
   el.classList.remove('pop-anim');
   void el.offsetWidth;
   el.classList.add('pop-anim');
+}
+
+function escapeJsStr(str) {
+  return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+function escapeHtml(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function compressImageToBase64(file, maxDim = 900, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+          else { w = Math.round(w * maxDim / h); h = maxDim; }
+        }
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        resolve({ dataUrl, base64: dataUrl.split(',')[1] });
+      };
+      img.onerror = () => reject(new Error('No se pudo leer esa imagen'));
+      img.src = ev.target.result;
+    };
+    reader.onerror = () => reject(new Error('Error leyendo archivo'));
+    reader.readAsDataURL(file);
+  });
 }
 
 const state = {
@@ -59,22 +99,32 @@ const state = {
   diarioHist: [],
   mealsHist: [],
   mealsToday: [],
+  combos: [],
   progreso: [],
   escaneos: [],
   customRecipes: JSON.parse(localStorage.getItem('nutri_custom_recipes') || '[]'),
   labs: [],
   superBudget: Number(localStorage.getItem('nutri_super_budget')) || 950,
   shoppingItems: JSON.parse(localStorage.getItem('nutri_shopping_v8') || 'null') || loadDefaultShopping(),
-  selectedMenuIds: JSON.parse(localStorage.getItem('nutri_menu_ids') || '["r1","r6","r12","r16"]'),
+  selectedMenuIds: JSON.parse(localStorage.getItem('nutri_menu_ids') || '["r1","r10","r23","r37"]'),
   recipeCat: 'Todo',
+  recipeQuickFilter: '',
+  recipeDetailScale: 1,
   semaforoCat: 'ROJO',
-  scanMode: 'label',
+  scanMode: 'barcode',
   activeChart: 'peso',
   rescueTab: 'hambre',
-  mealModalTab: 'quick',
+  mealModalTab: 'search',
+  foodSearchCat: 'Todos',
+  selectedFoodPicker: null,
+  parsedVoiceItems: [],
+  voiceRecog: null,
+  isListening: false,
+  barcodeStream: null,
+  barcodeLoopActive: false,
   pendingAiRecipe: null,
-  pendingAiMeal: null,
   pendingScanResult: null,
+  pendingBatchPlan: null,
   editingMeal: null,
   renderedRecipes: [],
   activeRecipeDetail: null,
@@ -95,6 +145,42 @@ const state = {
 function uKey(suffix, uid) { return `nutri_${uid || state.currentUserId}_${suffix}`; }
 function getCurrentUser() { return state.users.find(u => u.id === state.currentUserId) || state.users[0]; }
 function getAllRecipes() { return [...state.customRecipes, ...RECIPES]; }
+
+function getMacroGoals(u) {
+  const kcal = Number(u?.kcalGoal) || 2000;
+  return {
+    kcal,
+    prot: Math.round((kcal * 0.28) / 4),
+    carbs: Math.round((kcal * 0.44) / 4),
+    fat: Math.round((kcal * 0.28) / 9)
+  };
+}
+
+function getTodayTotalsAndRemaining() {
+  const u = getCurrentUser();
+  const goals = getMacroGoals(u);
+  const consumed = state.mealsToday.reduce((acc, m) => ({
+    kcal: acc.kcal + (Number(m.kcal) || 0),
+    prot: acc.prot + (Number(m.prot) || 0),
+    carbs: acc.carbs + (Number(m.carbs) || 0),
+    fat: acc.fat + (Number(m.fat) || 0)
+  }), { kcal: 0, prot: 0, carbs: 0, fat: 0 });
+  return {
+    goals,
+    consumed: {
+      kcal: Math.round(consumed.kcal),
+      prot: Math.round(consumed.prot),
+      carbs: Math.round(consumed.carbs),
+      fat: Math.round(consumed.fat)
+    },
+    remaining: {
+      kcal: Math.round(goals.kcal - consumed.kcal),
+      prot: Math.max(0, Math.round(goals.prot - consumed.prot)),
+      carbs: Math.max(0, Math.round(goals.carbs - consumed.carbs)),
+      fat: Math.max(0, Math.round(goals.fat - consumed.fat))
+    }
+  };
+}
 
 function saveOfflineQueue() {
   localStorage.setItem('nutri_offline_queue_v1', JSON.stringify(state.offlineQueue));
@@ -203,45 +289,73 @@ function renderDateBar() {
   const jumpBtn = document.getElementById('jumpTodayBtn');
   const nextBtn = document.getElementById('nextDayBtn');
   const prevBtn = document.getElementById('prevDayBtn');
-  const titleEl = document.getElementById('mealsDayTitle');
   const today = getLocalDateStr(0);
   const minDate = getLocalDateStr(-14);
   if (label) label.textContent = formatFriendlyDate(state.selectedDate);
   if (jumpBtn) jumpBtn.classList.toggle('hidden', state.selectedDate === today);
   if (nextBtn) nextBtn.disabled = (state.selectedDate >= today);
   if (prevBtn) prevBtn.disabled = (state.selectedDate <= minDate);
-  if (titleEl) {
-    titleEl.textContent = state.selectedDate === today
-      ? 'Comidas de hoy'
-      : `Comidas (${formatFriendlyDate(state.selectedDate)})`;
-  }
+}
+
+function selectDateDirect(dateStr) {
+  const today = getLocalDateStr(0);
+  const minDate = getLocalDateStr(-14);
+  if (dateStr > today || dateStr < minDate) return;
+  if (state.hoyDirty) flushPendingHoyNow(false);
+  state.selectedDate = dateStr;
+  state.hoy = getHoyForDate(state.selectedDate);
+  state.mealsToday = getMealsForDate(state.selectedDate);
+  renderDateBar();
+  renderHoy();
+  renderMeals();
 }
 
 function changeSelectedDate(deltaDays) {
-  if (state.hoyDirty) flushPendingHoyNow(false);
   const [y, m, d] = state.selectedDate.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
   dt.setDate(dt.getDate() + deltaDays);
   const nextStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-  const today = getLocalDateStr(0);
-  const minDate = getLocalDateStr(-14);
-  if (nextStr > today || nextStr < minDate) return;
-  state.selectedDate = nextStr;
-  state.hoy = getHoyForDate(state.selectedDate);
-  state.mealsToday = getMealsForDate(state.selectedDate);
-  renderDateBar();
-  renderHoy();
-  renderMeals();
+  selectDateDirect(nextStr);
 }
 
-function jumpToToday() {
-  if (state.hoyDirty) flushPendingHoyNow(false);
-  state.selectedDate = getLocalDateStr(0);
-  state.hoy = getHoyForDate(state.selectedDate);
+function jumpToToday() { selectDateDirect(getLocalDateStr(0)); }
+
+// --- COPIAR DÍA DE AYER (1 TOQUE) ---
+async function copyYesterdayMeals() {
+  const [y, m, d] = state.selectedDate.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() - 1);
+  const prevStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  const prevMeals = getMealsForDate(prevStr);
+  if (!prevMeals.length) return toast('No hay comidas guardadas el día anterior');
+  if (!confirm(`¿Copiar ${prevMeals.length} comida(s) del ${formatFriendlyDate(prevStr)} a ${formatFriendlyDate(state.selectedDate)}?`)) return;
+
+  const now = new Date();
+  const hora = now.toTimeString().slice(0, 5);
+  const cloned = prevMeals.map((pm, idx) => ({
+    id: 'm_' + Date.now() + '_' + idx,
+    fecha: state.selectedDate,
+    hora,
+    momento: pm.momento || 'Comida',
+    alimento: pm.alimento,
+    kcal: Number(pm.kcal) || 0,
+    prot: Number(pm.prot) || 0,
+    carbs: Number(pm.carbs) || 0,
+    fat: Number(pm.fat) || 0
+  }));
+
+  cloned.forEach(entry => state.mealsHist.unshift(entry));
   state.mealsToday = getMealsForDate(state.selectedDate);
-  renderDateBar();
-  renderHoy();
+  persistMealsLocal();
   renderMeals();
+  triggerPop('kcalRemainingBig');
+  toast(`Copiadas ${cloned.length} comidas ✓`);
+
+  if (state.gasUrl) {
+    try {
+      await postGas({ action: 'addMealsBatch', userId: state.currentUserId, items: cloned });
+    } catch {}
+  }
 }
 
 function markAllTabsDirty() {
@@ -258,6 +372,7 @@ function renderActiveTabIfNeeded(force) {
   } else if (tab === 'recetas') {
     renderRecipes();
   } else if (tab === 'scanner') {
+    setScanMode(state.scanMode);
     renderScanHistory();
   } else if (tab === 'semaforo') {
     renderSemaforo();
@@ -269,12 +384,14 @@ function renderActiveTabIfNeeded(force) {
   state.dirtyTabs[tab] = false;
 }
 
-// --- TEMA OSCURO/CLARO Y ESCALA ---
-function applyAppearance(theme, fontSize) {
+// --- TEMA, ESCALA Y MODO SIMPLE ---
+function applyAppearance(theme, fontSize, simpleMode) {
   const t = theme || 'dark';
   const f = fontSize || 'compact';
+  const s = Boolean(simpleMode);
   document.documentElement.setAttribute('data-theme', t);
   document.documentElement.setAttribute('data-font', f);
+  document.documentElement.setAttribute('data-simple', s ? 'true' : 'false');
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute('content', t === 'light' ? '#F4F6F9' : '#090A0F');
 
@@ -287,7 +404,15 @@ function toggleQuickTheme() {
   const u = getCurrentUser();
   u.theme = (u.theme || 'dark') === 'dark' ? 'light' : 'dark';
   localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
-  applyAppearance(u.theme, u.fontSize);
+  applyAppearance(u.theme, u.fontSize, u.simpleMode);
+}
+
+function toggleSimpleModePreview() {
+  const u = getCurrentUser();
+  u.simpleMode = !u.simpleMode;
+  const pill = document.getElementById('simpleModeToggle');
+  if (pill) pill.classList.toggle('on', u.simpleMode);
+  applyAppearance(document.getElementById('profTheme')?.value || u.theme, document.getElementById('profFont')?.value || u.fontSize, u.simpleMode);
 }
 
 function previewFontSize(size) {
@@ -295,7 +420,7 @@ function previewFontSize(size) {
   if (sel) sel.value = size;
   const u = getCurrentUser();
   u.fontSize = size;
-  applyAppearance(document.getElementById('profTheme')?.value || u.theme || 'dark', size);
+  applyAppearance(document.getElementById('profTheme')?.value || u.theme || 'dark', size, u.simpleMode);
   renderFontScaleButtons(size);
 }
 
@@ -319,7 +444,7 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
 }
 
 // --- BOTÓN ATRÁS EN ANDROID ---
@@ -328,7 +453,7 @@ function pushNavState(info) {
 }
 
 function closeAllModalsSilent() {
-  const modalIds = ['recipeDetailModal', 'mealSheet', 'editMealModal', 'rescueModal', 'chefModal', 'settingsModal'];
+  const modalIds = ['recipeDetailModal', 'mealSheet', 'editMealModal', 'dayCloserModal', 'eatingOutModal', 'batchPlanModal', 'rescueModal', 'chefModal', 'settingsModal'];
   let closedAny = false;
   modalIds.forEach(id => {
     const el = document.getElementById(id);
@@ -337,6 +462,7 @@ function closeAllModalsSilent() {
       closedAny = true;
     }
   });
+  stopVoiceDictation();
   state.activeRecipeDetail = null;
   return closedAny;
 }
@@ -367,7 +493,7 @@ window.addEventListener('popstate', () => {
   pushNavState({ tab: 'hoy' });
 });
 
-// --- PREFETCH ULTRA-RÁPIDO (descarga mientras escribes tu PIN) ---
+// --- PREFETCH ---
 async function prefetchUsersList() {
   if (!state.gasUrl || !navigator.onLine) return;
   try {
@@ -375,8 +501,8 @@ async function prefetchUsersList() {
     const data = await res.json();
     if (data && data.status === 'ok' && Array.isArray(data.users) && data.users.length) {
       const prefs = {};
-      state.users.forEach(u => { prefs[u.id] = { theme: u.theme, fontSize: u.fontSize }; });
-      state.users = data.users.map(u => ({ ...u, ...(prefs[u.id] || { theme: 'dark', fontSize: 'compact' }) }));
+      state.users.forEach(u => { prefs[u.id] = { theme: u.theme, fontSize: u.fontSize, simpleMode: u.simpleMode }; });
+      state.users = data.users.map(u => ({ ...u, ...(prefs[u.id] || { theme: 'dark', fontSize: 'compact', simpleMode: false }) }));
       localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
       if (!state.currentUserId) renderUserSelect();
     }
@@ -393,20 +519,16 @@ function prefetchUserSync(userId) {
 }
 
 // --- PERFILES (3 USUARIOS) + PIN ---
-const AVATAR_GRADS = [
-  'from-emerald-400 to-teal-600',
-  'from-sky-400 to-indigo-600',
-  'from-amber-400 to-orange-600'
-];
+const AVATAR_GRADS = ['from-emerald-400 to-teal-600', 'from-sky-400 to-indigo-600', 'from-amber-400 to-orange-600'];
 
 function renderUserSelect() {
   document.getElementById('userCards').innerHTML = state.users.map((u, idx) => `
     <button onclick="window.app.selectLoginUser('${u.id}')" class="pressable card card-hover p-5 flex sm:flex-col items-center gap-4 sm:gap-3 text-left sm:text-center">
-      <div class="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br ${AVATAR_GRADS[idx % AVATAR_GRADS.length]} shadow-lg flex items-center justify-center text-xl font-extrabold text-white shrink-0" style="width:52px;height:52px;">
-        ${u.name.charAt(0).toUpperCase()}
+      <div class="rounded-2xl bg-gradient-to-br ${AVATAR_GRADS[idx % AVATAR_GRADS.length]} shadow-lg flex items-center justify-center text-xl font-extrabold text-white shrink-0" style="width:52px;height:52px;">
+        ${escapeHtml(u.name.charAt(0).toUpperCase())}
       </div>
       <div class="min-w-0 flex-1 sm:flex-none">
-        <div class="text-base font-extrabold text-main truncate">${u.name}</div>
+        <div class="text-base font-extrabold text-main truncate">${escapeHtml(u.name)}</div>
         <div class="text-xs text-muted mt-0.5 tabular-nums">${u.kcalGoal} kcal · ${(u.waterGoal / 1000).toFixed(1)} L</div>
       </div>
     </button>
@@ -422,7 +544,6 @@ function selectLoginUser(id) {
   document.getElementById('pinPadStep').classList.remove('hidden');
   updatePinDots();
   pushNavState({ screen: 'pin' });
-  // Empieza a bajar datos en segundo plano mientras tecleas los 4 números
   prefetchUserSync(id);
 }
 
@@ -465,7 +586,7 @@ function loginSuccess(userId) {
   state.currentUserId = userId;
   loadUserLocalData();
   const u = getCurrentUser();
-  applyAppearance(u.theme || 'dark', u.fontSize || 'compact');
+  applyAppearance(u.theme || 'dark', u.fontSize || 'compact', u.simpleMode);
 
   document.getElementById('lockScreen').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
@@ -482,12 +603,12 @@ function loginSuccess(userId) {
   renderActiveTabIfNeeded(true);
   updateSyncBadge();
   pushNavState({ tab: 'hoy' });
-  // Sincronización inteligente (usa caché / prefetch, sin force=1)
   syncFromServer(false);
 }
 
 function logoutUser() {
   if (state.hoyDirty) flushPendingHoyNow(true);
+  stopBarcodeCamera();
   state.currentUserId = null;
   state.pinBuffer = '';
   document.getElementById('appShell').classList.add('hidden');
@@ -512,6 +633,9 @@ function loadUserLocalData() {
   state.mealsHist = Array.isArray(savedMealsHist) ? savedMealsHist : legacyMealsToday;
   state.mealsToday = getMealsForDate(today);
 
+  const savedCombos = JSON.parse(localStorage.getItem(uKey('combos')) || 'null');
+  state.combos = Array.isArray(savedCombos) && savedCombos.length ? savedCombos : DEFAULT_COMBOS.map(c => ({ ...c }));
+
   state.progreso = JSON.parse(localStorage.getItem(uKey('progreso')) || '[]');
   state.escaneos = JSON.parse(localStorage.getItem(uKey('escaneos')) || '[]');
   state.labs = JSON.parse(localStorage.getItem(uKey('labs')) || '[]');
@@ -519,6 +643,7 @@ function loadUserLocalData() {
 
 // --- NAVEGACIÓN ---
 function switchTab(tab, title, fromPop) {
+  if (state.currentTab === 'scanner' && tab !== 'scanner') stopBarcodeCamera();
   state.currentTab = tab;
   document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
@@ -542,82 +667,39 @@ function switchSubTab(sub) {
   if (sub === 'peso') renderCharts();
 }
 
-// --- BOTÓN DE RESCATE ---
-function openRescueModal(initialTab) {
-  state.rescueTab = initialTab || 'hambre';
-  renderRescueContent();
-  document.getElementById('rescueModal').classList.remove('hidden'); pushNavState({ modal: 'rescue' });
-}
-function closeRescueModal() { document.getElementById('rescueModal').classList.add('hidden'); }
-function setRescueTab(tab) { state.rescueTab = tab; renderRescueContent(); }
-
-function renderRescueContent() {
-  const tabs = [
-    { id: 'hambre', label: 'Antojo / Hambre' },
-    { id: 'inflamacion', label: 'Pesadez' },
-    { id: 'estrenimiento', label: 'Fibra' }
-  ];
-  document.getElementById('rescueTabs').innerHTML = tabs.map(t => `
-    <button onclick="window.app.setRescueTab('${t.id}')" class="pressable flex-1 py-2 px-2 rounded-xl text-xs font-bold ${state.rescueTab === t.id ? 'btn-primary' : 'card-soft text-muted'}">${t.label}</button>
-  `).join('');
-
-  const g = RESCUE_GUIDES[state.rescueTab];
-  document.getElementById('rescueBody').innerHTML = `
-    <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs leading-relaxed text-main">
-      <strong>Consejo rápido:</strong> ${g.tip}
-    </div>
-    <div class="space-y-2.5">
-      ${g.items.map(i => `<div class="card-soft p-3.5"><div class="text-sm font-bold text-main">${i.name}</div><div class="text-xs text-muted mt-0.5">${i.desc}</div></div>`).join('')}
-    </div>`;
-}
-
-// --- REPORTE PARA EL DOCTOR (sin sección de digestión) ---
-function printDoctorReport() {
-  const u = getCurrentUser();
-  const today = new Date().toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' });
-  const latestWeight = state.progreso.length ? state.progreso[0].peso : u.startWeight;
-  const diffWeight = (latestWeight - u.startWeight).toFixed(1);
-  const hist = state.diarioHist.slice(-14);
-  const avgWater = hist.length ? (hist.reduce((a, d) => a + (d.agua || 0), 0) / hist.length / 1000).toFixed(2) + ' L' : 'Sin datos';
-  const habitsPct = hist.length ? Math.round((hist.reduce((a, d) => a + (d.fibra ? 1 : 0) + (d.caminata ? 1 : 0) + (d.entreno ? 1 : 0) + (d.ceroAzucar ? 1 : 0), 0) / (hist.length * 4)) * 100) + '%' : 'Sin datos';
-
-  const weightRows = state.progreso.slice(0, 12).map(p => `<tr><td>${p.fecha}</td><td><strong>${p.peso} kg</strong></td><td>${p.cintura ? p.cintura + ' cm' : '—'}</td><td>${p.notas || '—'}</td></tr>`).join('') || '<tr><td colspan="4">Sin registros aún.</td></tr>';
-  const labRows = state.labs.slice(0, 5).map(l => `<tr><td>${l.fecha}</td><td>${l.glucosa ?? '—'}</td><td>${l.trigliceridos ?? '—'}</td><td>${l.colesterol ?? '—'}</td><td>${l.alt ?? '—'}</td><td>${l.ast ?? '—'}</td><td>${l.hba1c ?? '—'}</td></tr>`).join('') || '<tr><td colspan="7">Sin estudios registrados.</td></tr>';
-
-  document.getElementById('doctorPrintView').innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #0F172A; padding-bottom:10px; margin-bottom:16px;">
-      <div><div style="font-size:11px; text-transform:uppercase; letter-spacing:1.5px; color:#059669; font-weight:700;">NutriPlan Pro · Resumen Clínico</div><h1 style="margin:4px 0 0 0; font-size:22px;">Reporte para Consulta Médica</h1></div>
-      <div style="text-align:right; font-size:12px; color:#475569;"><div><strong>Paciente:</strong> ${u.name}</div><div><strong>Fecha:</strong> ${today}</div></div>
-    </div>
-    <div class="print-card" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px;">
-      <div><div style="font-size:10px; color:#64748B;">PESO ACTUAL</div><div style="font-size:18px; font-weight:700;">${latestWeight} kg</div></div>
-      <div><div style="font-size:10px; color:#64748B;">CAMBIO</div><div style="font-size:18px; font-weight:700;">${diffWeight > 0 ? '+' : ''}${diffWeight} kg</div></div>
-      <div><div style="font-size:10px; color:#64748B;">META PESO</div><div style="font-size:18px; font-weight:700;">${u.goalWeight} kg</div></div>
-      <div><div style="font-size:10px; color:#64748B;">META CALORÍAS</div><div style="font-size:18px; font-weight:700;">${u.kcalGoal} kcal</div></div>
-    </div>
-    <div class="print-card">
-      <h2 style="margin:0 0 8px 0; font-size:14px;">Hidratación y Hábitos (Últimos ${hist.length || 0} días)</h2>
-      <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:10px; font-size:13px;">
-        <div><strong>Agua promedio diaria:</strong> ${avgWater}</div><div><strong>Cumplimiento de hábitos:</strong> ${habitsPct}</div>
-      </div>
-    </div>
-    <div class="print-card"><h2 style="margin:0 0 6px 0; font-size:14px;">Historial de Peso y Cintura</h2><table class="print-table"><thead><tr><th>Fecha</th><th>Peso</th><th>Cintura</th><th>Notas</th></tr></thead><tbody>${weightRows}</tbody></table></div>
-    <div class="print-card"><h2 style="margin:0 0 6px 0; font-size:14px;">Estudios de Laboratorio</h2><table class="print-table"><thead><tr><th>Fecha</th><th>Glucosa</th><th>Triglicéridos</th><th>Colesterol</th><th>ALT</th><th>AST</th><th>HbA1c %</th></tr></thead><tbody>${labRows}</tbody></table></div>`;
-  window.print();
-}
-
-// --- REGISTRAR COMIDA (IA ALTA PRECISIÓN + 1 TOQUE) ---
-function openMealSheet(defaultTab) {
-  state.mealModalTab = defaultTab || 'quick';
-  state.pendingAiMeal = null;
+// =========================================================================
+// REGISTRAR COMIDA: BASE EXACTA 0ms + VOZ/IA TRADUCTOR + COMBOS + RECETAS
+// =========================================================================
+function openMealSheet(defaultTab, defaultMomento) {
+  state.mealModalTab = defaultTab || 'search';
+  state.selectedFoodPicker = null;
+  state.parsedVoiceItems = [];
+  if (defaultMomento) {
+    const sel = document.getElementById('mealMomentoInput');
+    if (sel) sel.value = defaultMomento;
+  } else {
+    const hr = new Date().getHours();
+    const sel = document.getElementById('mealMomentoInput');
+    if (sel) sel.value = hr < 12 ? 'Desayuno' : hr < 17 ? 'Comida' : hr < 22 ? 'Cena' : 'Colación';
+  }
   const manualBox = document.getElementById('manualKcalFields');
   if (manualBox) manualBox.classList.add('hidden');
   const previewBox = document.getElementById('aiMealPreviewBox');
   if (previewBox) { previewBox.innerHTML = ''; previewBox.classList.add('hidden'); }
-  document.getElementById('mealSheet').classList.remove('hidden'); pushNavState({ modal: 'meal' });
+  const picker = document.getElementById('foodPortionPicker');
+  if (picker) picker.classList.add('hidden');
+  const searchIn = document.getElementById('foodSearchInput');
+  if (searchIn) searchIn.value = '';
+
+  document.getElementById('mealSheet').classList.remove('hidden');
+  pushNavState({ modal: 'meal' });
   switchMealModalTab(state.mealModalTab);
 }
-function closeMealSheet() { document.getElementById('mealSheet').classList.add('hidden'); }
+
+function closeMealSheet() {
+  stopVoiceDictation();
+  document.getElementById('mealSheet').classList.add('hidden');
+}
 
 function toggleManualMealFields() {
   const box = document.getElementById('manualKcalFields');
@@ -626,183 +708,483 @@ function toggleManualMealFields() {
 
 function switchMealModalTab(tab) {
   state.mealModalTab = tab;
-  const isQuick = tab === 'quick';
-  document.getElementById('mealTabQuickPanel').classList.toggle('hidden', !isQuick);
-  document.getElementById('mealTabRecipePanel').classList.toggle('hidden', isQuick);
-  document.getElementById('mealTabBtn-quick').className = `pressable flex-1 py-2.5 rounded-xl text-xs font-bold ${isQuick ? 'btn-primary' : 'text-muted'}`;
-  document.getElementById('mealTabBtn-recipe').className = `pressable flex-1 py-2.5 rounded-xl text-xs font-bold ${!isQuick ? 'btn-primary' : 'text-muted'}`;
-  if (isQuick) renderQuickMeals();
-  else renderMealRecipePicker();
+  const panels = {
+    search: 'mealTabSearchPanel',
+    voice: 'mealTabVoicePanel',
+    combos: 'mealTabCombosPanel',
+    recipe: 'mealTabRecipePanel'
+  };
+  Object.keys(panels).forEach(k => {
+    document.getElementById(panels[k]).classList.toggle('hidden', k !== tab);
+    const btn = document.getElementById('mealTabBtn-' + k);
+    if (btn) btn.className = `pressable py-2 rounded-xl text-[11px] font-bold ${k === tab ? 'btn-primary' : 'text-muted'}`;
+  });
+  if (tab === 'search') { renderFoodCatChips(); renderFoodSearchList(); }
+  else if (tab === 'combos') renderCombosAndRecents();
+  else if (tab === 'recipe') renderMealRecipePicker();
 }
 
-function renderQuickMeals() {
-  const recents = JSON.parse(localStorage.getItem(uKey('recent_meals')) || '[]');
-  const recBox = document.getElementById('recentMealsQuickBox');
-  const recList = document.getElementById('recentMealsQuickList');
-  if (recents.length) {
-    recBox.classList.remove('hidden');
-    recList.innerHTML = recents.slice(0, 4).map(m => `
-      <div class="card-soft p-2.5 flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <div class="text-xs sm:text-sm font-bold text-main truncate">${m.alimento}</div>
-          <div class="text-[11px] text-muted">${m.momento} · <strong class="text-emerald-400">${m.kcal} cal</strong> · ${m.prot}g prot</div>
-        </div>
-        <button onclick="window.app.pickRecipeForMeal('${m.alimento.replace(/'/g, "\\'")}','${m.momento}',${m.kcal},${m.prot})" class="pressable px-3.5 py-2 rounded-xl btn-emerald text-xs font-bold shrink-0">+ Repetir</button>
-      </div>
-    `).join('');
-  } else {
-    recBox.classList.add('hidden');
-  }
+function setFoodSearchCat(cat) {
+  state.foodSearchCat = cat;
+  renderFoodCatChips();
+  renderFoodSearchList();
+}
 
-  document.getElementById('quickMealsList').innerHTML = QUICK_MEALS.map(q => `
-    <div class="card-soft p-2.5 flex items-center gap-3">
-      <span class="w-10 h-10 rounded-xl card flex items-center justify-center text-lg shrink-0">${q.icon}</span>
-      <div class="flex-1 min-w-0">
-        <div class="text-xs sm:text-sm font-bold text-main truncate">${q.title}</div>
-        <div class="text-[11px] text-muted">${q.cat} · <strong class="text-emerald-400">${q.kcal} cal</strong> · ${q.prot}g prot</div>
+function renderFoodCatChips() {
+  const el = document.getElementById('foodCatChips');
+  if (!el) return;
+  el.innerHTML = FOOD_CATEGORIES.map(c => `
+    <button type="button" onclick="window.app.setFoodSearchCat('${c}')" class="pressable px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 ${state.foodSearchCat === c ? 'btn-primary' : 'card-soft text-muted'}">${c}</button>
+  `).join('');
+}
+
+function renderFoodSearchList() {
+  const q = document.getElementById('foodSearchInput')?.value || '';
+  const results = searchFoods(q, state.foodSearchCat).slice(0, 45);
+  const listEl = document.getElementById('foodSearchList');
+  if (!listEl) return;
+  if (!results.length) {
+    listEl.innerHTML = `
+      <div class="text-center py-6 space-y-2">
+        <p class="text-xs text-muted">No encontramos "${escapeHtml(q)}" en la tabla local.</p>
+        <button onclick="window.app.switchMealModalTab('voice'); document.getElementById('mealNameInput').value='${escapeJsStr(q)}';" class="pressable px-4 py-2 rounded-xl btn-primary text-xs font-bold">✨ Buscar / Traducir con IA</button>
+      </div>`;
+    return;
+  }
+  listEl.innerHTML = results.map(f => `
+    <div onclick="window.app.selectFoodForPortion('${f.id}')" class="pressable card-soft p-3 flex items-center justify-between gap-2.5 hover:border-emerald-500/40">
+      <div class="min-w-0 flex-1">
+        <div class="text-xs sm:text-sm font-bold text-main truncate">${escapeHtml(f.n)}</div>
+        <div class="text-[11px] text-muted mt-0.5">${f.u} · <span class="text-emerald-400 font-semibold">${f.p}g P</span> · ${f.ch}g C · ${f.f}g G</div>
       </div>
-      <button onclick="window.app.pickRecipeForMeal('${q.title.replace(/'/g, "\\'")}','${q.cat}',${q.kcal},${q.prot})" class="pressable px-3.5 py-2 rounded-xl btn-primary text-xs font-bold shrink-0">+ Agregar</button>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs sm:text-sm font-extrabold text-main tabular-nums">${f.k} <span class="text-[10px] font-normal text-muted">cal</span></span>
+        <span class="w-7 h-7 rounded-lg btn-primary flex items-center justify-center text-sm font-bold">+</span>
+      </div>
     </div>
   `).join('');
 }
 
-function confidenceBadgeHtml(conf) {
-  const c = String(conf || 'MEDIA').toUpperCase();
-  if (c === 'ALTA') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">Precisión Alta</span>';
-  if (c === 'BAJA') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400">Estimado Aprox.</span>';
-  return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400">Precisión Media</span>';
+function selectFoodForPortion(foodId) {
+  const food = findFoodById(foodId);
+  if (!food) return;
+  state.selectedFoodPicker = { food, mode: 'unit', qty: 1, grams: food.g || 100 };
+  renderFoodPortionPicker();
+  const el = document.getElementById('foodPortionPicker');
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-function renderAiMealPreview(mult = 1) {
-  const box = document.getElementById('aiMealPreviewBox');
-  const est = state.pendingAiMeal;
-  if (!box || !est) return;
-  const kcal = Math.round((Number(est.baseKcal) || 0) * mult);
-  const prot = Math.round((Number(est.baseProt) || 0) * mult);
-  const items = Array.isArray(est.desglose) ? est.desglose : [];
+function setPortionMode(mode) {
+  if (!state.selectedFoodPicker) return;
+  state.selectedFoodPicker.mode = mode;
+  renderFoodPortionPicker();
+}
 
-  box.innerHTML = `
+function stepPortionQty(delta) {
+  if (!state.selectedFoodPicker) return;
+  const p = state.selectedFoodPicker;
+  if (p.mode === 'grams') {
+    p.grams = Math.max(5, Math.round((p.grams + delta * 25) / 5) * 5);
+  } else {
+    p.qty = Math.max(0.25, Math.round((p.qty + delta) * 4) / 4);
+  }
+  renderFoodPortionPicker();
+}
+
+function setPortionDirect(val) {
+  if (!state.selectedFoodPicker) return;
+  const num = Math.max(0, Number(val) || 0);
+  if (state.selectedFoodPicker.mode === 'grams') state.selectedFoodPicker.grams = num;
+  else state.selectedFoodPicker.qty = num;
+  renderFoodPortionPicker();
+}
+
+function closeFoodPortionPicker() {
+  state.selectedFoodPicker = null;
+  const el = document.getElementById('foodPortionPicker');
+  if (el) el.classList.add('hidden');
+}
+
+function renderFoodPortionPicker() {
+  const el = document.getElementById('foodPortionPicker');
+  const p = state.selectedFoodPicker;
+  if (!el || !p) return;
+  const amount = p.mode === 'grams' ? p.grams : p.qty;
+  const m = computeFoodMacros(p.food, amount, p.mode);
+
+  el.innerHTML = `
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <div class="text-sm font-extrabold text-main leading-tight">${escapeHtml(p.food.n)}</div>
+        <div class="text-[11px] text-muted mt-0.5">Base: ${p.food.u} (${p.food.k} kcal)</div>
+      </div>
+      <button type="button" onclick="window.app.closeFoodPortionPicker()" class="w-7 h-7 rounded-full card-soft text-xs font-bold text-muted shrink-0">✕</button>
+    </div>
+    <div class="grid grid-cols-2 gap-1.5">
+      <button type="button" onclick="window.app.setPortionMode('unit')" class="pressable py-1.5 rounded-xl text-xs font-bold ${p.mode === 'unit' ? 'btn-primary' : 'card-soft text-muted'}">Por ${p.food.u.split('(')[0].trim()}</button>
+      <button type="button" onclick="window.app.setPortionMode('grams')" class="pressable py-1.5 rounded-xl text-xs font-bold ${p.mode === 'grams' ? 'btn-primary' : 'card-soft text-muted'}">Por gramos (g)</button>
+    </div>
     <div class="flex items-center justify-between gap-2">
-      <strong class="text-xs sm:text-sm text-main truncate">${est.alimento}</strong>
-      ${confidenceBadgeHtml(est.confianza)}
+      <button type="button" onclick="window.app.stepPortionQty(${p.mode === 'grams' ? -1 : -0.5})" class="pressable w-11 h-11 rounded-xl card-soft text-lg font-extrabold text-main">−</button>
+      <div class="flex-1 text-center">
+        <input type="number" step="${p.mode === 'grams' ? '5' : '0.25'}" min="0" value="${amount}" oninput="window.app.setPortionDirect(this.value)" class="w-24 text-center py-2 font-extrabold text-base tabular-nums" />
+        <span class="text-xs text-muted ml-1">${p.mode === 'grams' ? 'g' : 'porc.'}</span>
+      </div>
+      <button type="button" onclick="window.app.stepPortionQty(${p.mode === 'grams' ? 1 : 0.5})" class="pressable w-11 h-11 rounded-xl btn-primary text-lg font-extrabold">+</button>
     </div>
-    ${items.length ? `
-      <div class="space-y-1 text-[11px] bg-black/15 rounded-xl p-2.5">
-        ${items.map(d => `
-          <div class="flex justify-between gap-2 text-muted">
-            <span class="truncate">${d.item}${d.porcion ? ` <span class="opacity-75">(${d.porcion})</span>` : ''}</span>
-            <span class="shrink-0 tabular-nums text-main font-semibold">${Math.round((d.kcal || 0) * mult)} cal · ${Math.round((d.prot || 0) * mult)}g</span>
-          </div>`).join('')}
-      </div>` : ''}
-    ${est.nota_calculo ? `<p class="text-[11px] text-muted leading-snug">📌 ${est.nota_calculo}</p>` : ''}
-    <div class="grid grid-cols-4 gap-1.5">
-      ${[0.5, 0.75, 1, 1.5].map(m => `
-        <button type="button" onclick="window.app.scaleAiMeal(${m})" class="pressable py-1.5 rounded-lg text-[11px] font-bold ${mult === m ? 'btn-primary' : 'card text-muted'}">${m === 0.5 ? '½' : m === 0.75 ? '¾' : m + 'x'}</button>
-      `).join('')}
+    <div class="grid grid-cols-4 gap-1.5 text-center text-xs">
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">Kcal</span><strong class="text-main tabular-nums">${m.kcal}</strong></div>
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">Prot</span><strong class="text-emerald-400 tabular-nums">${m.prot}g</strong></div>
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">Carbs</span><strong class="text-amber-400 tabular-nums">${m.carbs}g</strong></div>
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">Grasa</span><strong class="text-sky-400 tabular-nums">${m.fat}g</strong></div>
     </div>
-    <div class="grid grid-cols-2 gap-2">
-      <div><label class="text-[10px] text-muted block mb-0.5">Total Calorías (editable)</label><input id="aiPreviewKcal" type="number" min="0" value="${kcal}" class="w-full px-2.5 py-2 text-sm font-bold" /></div>
-      <div><label class="text-[10px] text-muted block mb-0.5">Proteína g (editable)</label><input id="aiPreviewProt" type="number" min="0" value="${prot}" class="w-full px-2.5 py-2 text-sm font-bold" /></div>
-    </div>
-    <button type="button" onclick="window.app.confirmAiMeal()" class="pressable w-full btn-emerald font-bold text-sm py-3 rounded-xl">✅ Confirmar y Guardar</button>
+    <button type="button" onclick="window.app.confirmSelectedFood()" class="pressable w-full btn-emerald font-bold text-sm py-3 rounded-xl">
+      ✓ Agregar (+${m.kcal} kcal)
+    </button>
   `;
-  box.classList.remove('hidden');
+  el.classList.remove('hidden');
 }
 
-function scaleAiMeal(mult) { renderAiMealPreview(mult); }
-
-async function confirmAiMeal() {
-  const est = state.pendingAiMeal;
-  if (!est) return;
-  const alimento = est.alimento || document.getElementById('mealNameInput').value.trim();
+async function confirmSelectedFood() {
+  const p = state.selectedFoodPicker;
+  if (!p) return;
+  const amount = p.mode === 'grams' ? p.grams : p.qty;
+  const m = computeFoodMacros(p.food, amount, p.mode);
   const momento = document.getElementById('mealMomentoInput').value;
-  const kcal = Math.max(0, Number(document.getElementById('aiPreviewKcal')?.value) || 0);
-  const prot = Math.max(0, Number(document.getElementById('aiPreviewProt')?.value) || 0);
-  if (!alimento) return toast('Falta el nombre del alimento');
-  await pushMealLog({ momento, alimento, kcal, prot });
-  document.getElementById('mealNameInput').value = '';
-  state.pendingAiMeal = null;
-  closeMealSheet();
-  toast(`Guardado: ${alimento} (+${kcal} cal) ✓`);
+  const descQty = p.mode === 'grams' ? `${amount}g` : `${amount} × ${p.food.u.split('(')[0].trim()}`;
+  const alimento = `${p.food.n} (${descQty})`;
+  await pushMealLog({ momento, alimento, kcal: m.kcal, prot: Math.round(m.prot), carbs: Math.round(m.carbs), fat: Math.round(m.fat) });
+  closeFoodPortionPicker();
+  toast(`Agregado: ${p.food.n} (+${m.kcal} cal) ✓`);
 }
 
-async function quickSaveMealWithAI() {
+// --- VOZ (WEB SPEECH API) + TRADUCTOR IA A BASE EXACTA ---
+function toggleVoiceDictation() {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) return toast('Tu navegador no soporta dictado; escribe tu comida arriba');
+  if (state.isListening) {
+    stopVoiceDictation();
+    return;
+  }
+  try {
+    const rec = new SpeechRec();
+    rec.lang = 'es-MX';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    state.voiceRecog = rec;
+    state.isListening = true;
+    const btn = document.getElementById('voiceMicBtn');
+    if (btn) btn.classList.add('mic-listening');
+    toast('Escuchando... di qué comiste');
+
+    rec.onresult = ev => {
+      const transcript = ev.results[0][0].transcript;
+      const input = document.getElementById('mealNameInput');
+      if (input) input.value = transcript;
+      stopVoiceDictation();
+      parseMealWithExactDB();
+    };
+    rec.onerror = () => { stopVoiceDictation(); toast('No se pudo escuchar; intenta de nuevo'); };
+    rec.onend = () => stopVoiceDictation();
+    rec.start();
+  } catch {
+    stopVoiceDictation();
+    toast('Activa permisos de micrófono para dictar');
+  }
+}
+
+function stopVoiceDictation() {
+  state.isListening = false;
+  const btn = document.getElementById('voiceMicBtn');
+  if (btn) btn.classList.remove('mic-listening');
+  if (state.voiceRecog) {
+    try { state.voiceRecog.stop(); } catch {}
+    state.voiceRecog = null;
+  }
+}
+
+async function parseMealWithExactDB() {
   const input = document.getElementById('mealNameInput');
-  const text = input.value.trim();
-  if (!text) return toast('Escribe qué comiste primero');
+  const text = (input?.value || '').trim();
+  if (!text) return toast('Dicta o escribe qué comiste primero');
   if (!state.gasUrl) return toast('Falta configurar el enlace /exec');
 
   const btn = document.getElementById('aiQuickSaveBtn');
-  btn.textContent = 'Analizando ingredientes...'; btn.disabled = true;
+  btn.textContent = 'Buscando en tabla exacta SMAE...'; btn.disabled = true;
   try {
+    const catalog = FOODS_DB.map(f => ({ id: f.id, n: f.n, u: f.u }));
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'estimateMealText', userId: state.currentUserId, text })
+      body: JSON.stringify({ action: 'parseMealToFoods', userId: state.currentUserId, text, catalog })
     });
     const data = await res.json();
-    if (data.status === 'ok' && data.est) {
-      state.pendingAiMeal = {
-        alimento: data.est.alimento || text,
-        baseKcal: Number(data.est.kcal) || 0,
-        baseProt: Number(data.est.prot) || 0,
-        confianza: data.est.confianza || 'MEDIA',
-        nota_calculo: data.est.nota_calculo || '',
-        desglose: Array.isArray(data.est.desglose) ? data.est.desglose : []
-      };
-      renderAiMealPreview(1);
-    } else {
-      toast('No se pudo calcular; revisa tu conexión o usa 1 toque');
-    }
-  } catch {
-    toast('Error de conexión con la IA');
+    if (data.status !== 'ok' || !data.parsed) throw new Error(data.message || 'Sin resultado');
+
+    const items = [];
+    (data.parsed.matched || []).forEach(m => {
+      const f = findFoodById(m.id);
+      if (f) {
+        items.push({
+          fromDb: true,
+          foodId: f.id,
+          name: f.n,
+          unit: f.u,
+          qty: Math.max(0.25, Number(m.qty) || 1),
+          baseKcal: f.k,
+          baseProt: f.p,
+          baseCarbs: f.ch,
+          baseFat: f.f
+        });
+      }
+    });
+    (data.parsed.extras || []).forEach(ex => {
+      items.push({
+        fromDb: false,
+        name: ex.name || 'Extra',
+        unit: ex.porcion || 'porción',
+        qty: 1,
+        baseKcal: Number(ex.kcal) || 0,
+        baseProt: Number(ex.prot) || 0,
+        baseCarbs: Number(ex.carbs) || 0,
+        baseFat: Number(ex.fat) || 0
+      });
+    });
+
+    state.parsedVoiceItems = items;
+    renderParsedVoicePreview(data.parsed.nota || '');
+  } catch (err) {
+    toast('No se pudo traducir; prueba buscar en la pestaña Buscar');
   } finally {
-    btn.textContent = '✨ Calcular Calorías Exactas con IA';
+    btn.textContent = '✨ Traducir a Base Exacta';
     btn.disabled = false;
   }
 }
 
-function renderMealRecipePicker() {
-  const q = (document.getElementById('mealRecipeSearch').value || '').toLowerCase();
-  const list = getAllRecipes().filter(r => r.kcal > 0 && (!q || r.title.toLowerCase().includes(q) || r.cat.toLowerCase().includes(q)));
-  const el = document.getElementById('mealRecipePickerList');
-  if (!list.length) {
-    el.innerHTML = '<p class="text-xs text-muted text-center py-6">No se encontraron recetas.</p>';
+function stepVoiceItemQty(idx, delta) {
+  const item = state.parsedVoiceItems[idx];
+  if (!item) return;
+  item.qty = Math.max(0.25, Math.round((item.qty + delta) * 4) / 4);
+  renderParsedVoicePreview();
+}
+
+function removeVoiceItem(idx) {
+  state.parsedVoiceItems.splice(idx, 1);
+  renderParsedVoicePreview();
+}
+
+function renderParsedVoicePreview(nota) {
+  const box = document.getElementById('aiMealPreviewBox');
+  if (!box) return;
+  if (!state.parsedVoiceItems.length) {
+    box.innerHTML = '<p class="text-xs text-muted text-center py-2">No se detectaron alimentos. Intenta escribirlos más claros.</p>';
+    box.classList.remove('hidden');
     return;
   }
+
+  let totKcal = 0, totProt = 0, totCarbs = 0, totFat = 0;
+  const rowsHtml = state.parsedVoiceItems.map((it, idx) => {
+    const k = Math.round(it.baseKcal * it.qty);
+    const p = Math.round(it.baseProt * it.qty * 10) / 10;
+    const c = Math.round(it.baseCarbs * it.qty * 10) / 10;
+    const f = Math.round(it.baseFat * it.qty * 10) / 10;
+    totKcal += k; totProt += p; totCarbs += c; totFat += f;
+    return `
+      <div class="card-soft p-2.5 flex items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold text-main truncate">${escapeHtml(it.name)}</span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${it.fromDb ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">${it.fromDb ? 'SMAE Exacto' : 'Est. IA'}</span>
+          </div>
+          <div class="text-[10px] text-muted">${it.qty} × ${it.unit} · <strong class="text-main">${k} cal</strong> · ${Math.round(p)}g P</div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="window.app.stepVoiceItemQty(${idx}, -0.5)" class="pressable w-6 h-6 rounded-lg card text-xs font-bold text-main">−</button>
+          <button type="button" onclick="window.app.stepVoiceItemQty(${idx}, 0.5)" class="pressable w-6 h-6 rounded-lg card text-xs font-bold text-emerald-400">+</button>
+          <button type="button" onclick="window.app.removeVoiceItem(${idx})" class="pressable w-6 h-6 rounded-lg card text-xs text-muted">✕</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  box.innerHTML = `
+    <div class="space-y-1.5">${rowsHtml}</div>
+    ${nota ? `<p class="text-[11px] text-muted leading-snug">📌 ${escapeHtml(nota)}</p>` : ''}
+    <div class="card p-3 flex items-center justify-between text-xs">
+      <span class="font-bold text-main">Total Exacto:</span>
+      <span class="tabular-nums font-extrabold text-emerald-400">${totKcal} kcal · ${Math.round(totProt)}g P · ${Math.round(totCarbs)}g C · ${Math.round(totFat)}g G</span>
+    </div>
+    <div class="grid grid-cols-3 gap-2">
+      <button type="button" onclick="window.app.confirmParsedVoiceMeal(false)" class="pressable col-span-2 btn-emerald font-bold text-xs sm:text-sm py-3 rounded-xl">✅ Guardar (${totKcal} cal)</button>
+      <button type="button" onclick="window.app.confirmParsedVoiceMeal(true)" class="pressable card-soft text-amber-400 font-bold text-xs py-3 rounded-xl">⭐ + Combo</button>
+    </div>
+  `;
+  box.classList.remove('hidden');
+}
+
+async function confirmParsedVoiceMeal(alsoSaveCombo) {
+  if (!state.parsedVoiceItems.length) return;
+  const momento = document.getElementById('mealMomentoInput').value;
+  let totKcal = 0, totProt = 0, totCarbs = 0, totFat = 0;
+  const parts = [];
+  state.parsedVoiceItems.forEach(it => {
+    totKcal += Math.round(it.baseKcal * it.qty);
+    totProt += it.baseProt * it.qty;
+    totCarbs += it.baseCarbs * it.qty;
+    totFat += it.baseFat * it.qty;
+    parts.push(`${it.qty === 1 ? '' : it.qty + '× '}${it.name.split('(')[0].trim()}`);
+  });
+  const alimento = parts.join(' + ');
+  const payload = { momento, alimento, kcal: totKcal, prot: Math.round(totProt), carbs: Math.round(totCarbs), fat: Math.round(totFat) };
+  await pushMealLog(payload);
+  if (alsoSaveCombo) {
+    await saveNewCombo({ name: alimento.slice(0, 60), ...payload });
+  }
+  document.getElementById('mealNameInput').value = '';
+  state.parsedVoiceItems = [];
+  closeMealSheet();
+  toast(`Guardado: +${totKcal} kcal ✓`);
+}
+
+// --- MIS COMBOS / FAVORITOS ---
+function toggleNewComboForm() {
+  const f = document.getElementById('newComboForm');
+  if (f) f.classList.toggle('hidden');
+}
+
+async function saveNewCombo(c) {
+  const combo = {
+    id: 'cb_' + Date.now(),
+    name: c.name,
+    momento: c.momento || 'Comida',
+    kcal: Math.round(Number(c.kcal) || 0),
+    prot: Math.round(Number(c.prot) || 0),
+    carbs: Math.round(Number(c.carbs) || 0),
+    fat: Math.round(Number(c.fat) || 0)
+  };
+  state.combos.unshift(combo);
+  localStorage.setItem(uKey('combos'), JSON.stringify(state.combos));
+  if (state.gasUrl) {
+    try { await postGas({ action: 'saveCombo', userId: state.currentUserId, data: combo }); } catch {}
+  }
+  return combo;
+}
+
+async function createCustomCombo() {
+  const name = document.getElementById('comboNameIn').value.trim();
+  const kcal = Number(document.getElementById('comboKcalIn').value) || 0;
+  const prot = Number(document.getElementById('comboProtIn').value) || 0;
+  const carbs = Number(document.getElementById('comboCarbsIn').value) || 0;
+  const fat = Number(document.getElementById('comboFatIn').value) || 0;
+  const momento = document.getElementById('mealMomentoInput').value;
+  if (!name || !kcal) return toast('Escribe nombre y calorías del combo');
+  await saveNewCombo({ name, momento, kcal, prot, carbs, fat });
+  ['comboNameIn', 'comboKcalIn', 'comboProtIn', 'comboCarbsIn', 'comboFatIn'].forEach(id => { document.getElementById(id).value = ''; });
+  toggleNewComboForm();
+  renderCombosAndRecents();
+  toast('Combo guardado ✓');
+}
+
+async function deleteCombo(idx) {
+  const c = state.combos[idx];
+  if (!c) return;
+  state.combos.splice(idx, 1);
+  localStorage.setItem(uKey('combos'), JSON.stringify(state.combos));
+  renderCombosAndRecents();
+  if (state.gasUrl) {
+    try { await postGas({ action: 'deleteCombo', userId: state.currentUserId, data: c }); } catch {}
+  }
+}
+
+async function logComboByIdx(idx) {
+  const c = state.combos[idx];
+  if (!c) return;
+  const momento = document.getElementById('mealMomentoInput')?.value || c.momento || 'Comida';
+  await pushMealLog({ momento, alimento: c.name, kcal: c.kcal, prot: c.prot, carbs: c.carbs || 0, fat: c.fat || 0 });
+  closeMealSheet();
+  toast(`Agregado: ${c.name} (+${c.kcal} cal) ✓`);
+}
+
+function renderCombosAndRecents() {
+  const listEl = document.getElementById('combosList');
+  if (listEl) {
+    listEl.innerHTML = state.combos.map((c, idx) => `
+      <div class="card-soft p-2.5 flex items-center justify-between gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="text-xs sm:text-sm font-bold text-main truncate">${escapeHtml(c.name)}</div>
+          <div class="text-[11px] text-muted"><strong class="text-emerald-400">${c.kcal} cal</strong> · ${c.prot}g P · ${c.carbs || 0}g C · ${c.fat || 0}g G</div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="window.app.logComboByIdx(${idx})" class="pressable px-3 py-1.5 rounded-xl btn-primary text-xs font-bold">+ Agregar</button>
+          <button onclick="window.app.deleteCombo(${idx})" class="pressable w-7 h-7 rounded-lg card text-muted text-xs">✕</button>
+        </div>
+      </div>
+    `).join('') || '<p class="text-xs text-muted text-center py-3">Sin combos aún.</p>';
+  }
+
+  const recents = JSON.parse(localStorage.getItem(uKey('recent_meals')) || '[]');
+  const recBox = document.getElementById('recentMealsQuickBox');
+  const recList = document.getElementById('recentMealsQuickList');
+  if (recents.length && recBox && recList) {
+    recBox.classList.remove('hidden');
+    recList.innerHTML = recents.slice(0, 6).map(m => `
+      <div class="card-soft p-2.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-bold text-main truncate">${escapeHtml(m.alimento)}</div>
+          <div class="text-[11px] text-muted">${m.momento} · <strong class="text-emerald-400">${m.kcal} cal</strong> · ${m.prot}g P</div>
+        </div>
+        <button onclick="window.app.pickRecipeForMeal('${escapeJsStr(m.alimento)}','${escapeJsStr(m.momento)}',${m.kcal},${m.prot},${m.carbs || 0},${m.fat || 0})" class="pressable px-3 py-1.5 rounded-xl btn-emerald text-xs font-bold shrink-0">+ Repetir</button>
+      </div>
+    `).join('');
+  } else if (recBox) {
+    recBox.classList.add('hidden');
+  }
+}
+
+function renderMealRecipePicker() {
+  const q = (document.getElementById('mealRecipeSearch')?.value || '').toLowerCase();
+  const list = getAllRecipes().filter(r => r.kcal > 0 && (!q || r.title.toLowerCase().includes(q) || r.cat.toLowerCase().includes(q)));
+  const el = document.getElementById('mealRecipePickerList');
+  if (!list.length) { el.innerHTML = '<p class="text-xs text-muted text-center py-6">No se encontraron recetas.</p>'; return; }
   el.innerHTML = list.map(r => `
     <div class="card-soft p-2.5 flex items-center gap-3">
-      <div class="w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-slate-800 flex items-center justify-center">
-        ${r.img ? `<img src="${r.img}" alt="${r.title}" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : `<span class="text-xl">${r.icon || '🍲'}</span>`}
+      <div class="w-11 h-11 rounded-xl overflow-hidden shrink-0 bg-slate-800 flex items-center justify-center">
+        ${r.img ? `<img src="${r.img}" alt="${escapeHtml(r.title)}" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : `<span class="text-lg">${r.icon || '🍲'}</span>`}
       </div>
       <div class="flex-1 min-w-0">
-        <div class="text-xs font-bold text-main truncate">${r.title}</div>
-        <div class="text-[11px] text-muted">${r.cat} · <strong class="text-emerald-400">${r.kcal} cal</strong> · ${r.prot}g prot</div>
+        <div class="text-xs font-bold text-main truncate">${escapeHtml(r.title)}</div>
+        <div class="text-[11px] text-muted">${r.cat} · <strong class="text-emerald-400">${r.kcal} cal</strong> · ${r.prot}g P</div>
       </div>
-      <button onclick="window.app.pickRecipeForMeal('${r.title.replace(/'/g, "\\'")}','${r.cat}',${r.kcal},${r.prot})" class="pressable px-3 py-2 rounded-xl btn-primary text-xs font-bold shrink-0">+ Agregar</button>
+      <button onclick="window.app.pickRecipeForMeal('${escapeJsStr(r.title)}','${escapeJsStr(r.cat)}',${r.kcal},${r.prot},${r.carbs || 0},${r.fat || 0})" class="pressable px-3 py-1.5 rounded-xl btn-primary text-xs font-bold shrink-0">+ Agregar</button>
     </div>
   `).join('');
 }
 
-async function pickRecipeForMeal(title, cat, kcal, prot) {
-  await pushMealLog({ momento: cat === 'Salsas' ? 'Comida' : cat, alimento: title, kcal: Number(kcal) || 0, prot: Number(prot) || 0 });
+async function pickRecipeForMeal(title, cat, kcal, prot, carbs = 0, fat = 0) {
+  const momento = cat === 'Salsas' ? 'Comida' : (cat === 'Snacks' ? 'Colación' : (document.getElementById('mealSheet')?.classList.contains('hidden') ? (cat || 'Comida') : (document.getElementById('mealMomentoInput')?.value || cat || 'Comida')));
+  await pushMealLog({ momento, alimento: title, kcal: Number(kcal) || 0, prot: Number(prot) || 0, carbs: Number(carbs) || 0, fat: Number(fat) || 0 });
   closeMealSheet();
   toast(`Agregado: ${title} (+${kcal} cal) ✓`);
 }
 
-const MOMENTO_PILL = {
-  Desayuno: 'bg-amber-500/15 text-amber-400',
-  Comida: 'bg-emerald-500/15 text-emerald-400',
-  Cena: 'bg-sky-500/15 text-sky-400',
-  Colación: 'bg-purple-500/15 text-purple-400'
-};
+async function addMealManual() {
+  const alimento = (document.getElementById('manualFoodName')?.value || document.getElementById('mealNameInput')?.value || '').trim();
+  const kcal = Number(document.getElementById('mealKcalInput').value) || 0;
+  const prot = Number(document.getElementById('mealProtInput').value) || 0;
+  const carbs = Number(document.getElementById('mealCarbsInput')?.value) || 0;
+  const fat = Number(document.getElementById('mealFatInput')?.value) || 0;
+  const momento = document.getElementById('mealMomentoInput').value;
+  if (!alimento || !kcal) return toast('Escribe el alimento y sus calorías');
+  await pushMealLog({ momento, alimento, kcal, prot, carbs, fat });
+  ['manualFoodName', 'mealNameInput', 'mealKcalInput', 'mealProtInput', 'mealCarbsInput', 'mealFatInput'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  closeMealSheet();
+  toast(`+${kcal} calorías registradas ✓`);
+}
 
+// --- RENDER PRINCIPAL: ANILLO CALORÍAS + 3 MACROS + 7 DÍAS + 4 BLOQUES DE COMIDA ---
 function renderMeals() {
-  const u = getCurrentUser();
-  const totalKcal = state.mealsToday.reduce((a, m) => a + (Number(m.kcal) || 0), 0);
-  const totalProt = state.mealsToday.reduce((a, m) => a + (Number(m.prot) || 0), 0);
-  const goal = u.kcalGoal || 2000;
-  const remaining = goal - totalKcal;
-  const pct = Math.min(1, totalKcal / goal);
+  const { goals, consumed, remaining } = getTodayTotalsAndRemaining();
+  const pct = Math.min(1, consumed.kcal / Math.max(1, goals.kcal));
   const circ = 295.3;
 
   const ring = document.getElementById('kcalRing');
@@ -812,74 +1194,94 @@ function renderMeals() {
   const remSub = document.getElementById('kcalRemainingSub');
   const statusEl = document.getElementById('kcalStatusPill');
 
-  if (remaining >= 200) {
+  if (remaining.kcal >= 200) {
     ring.setAttribute('stroke', '#10B981');
-    remBig.textContent = remaining;
+    remBig.textContent = remaining.kcal;
     remSub.textContent = 'restantes';
     statusEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400';
     statusEl.textContent = 'En objetivo';
-  } else if (remaining >= 0) {
+  } else if (remaining.kcal >= 0) {
     ring.setAttribute('stroke', '#F59E0B');
-    remBig.textContent = remaining;
+    remBig.textContent = remaining.kcal;
     remSub.textContent = 'restantes';
     statusEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-400';
     statusEl.textContent = 'Casi al límite';
   } else {
     ring.setAttribute('stroke', '#FB7185');
-    remBig.textContent = `+${Math.abs(remaining)}`;
+    remBig.textContent = `+${Math.abs(remaining.kcal)}`;
     remSub.textContent = 'excedidas';
     statusEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/15 text-rose-400';
     statusEl.textContent = 'Meta superada';
   }
 
-  document.getElementById('kcalConsumed').textContent = totalKcal;
-  document.getElementById('kcalGoalText').textContent = `/ ${goal}`;
-  document.getElementById('protConsumed').textContent = `${totalProt} g`;
-  const protGoal = Math.round((goal * 0.25) / 4);
-  const protBar = document.getElementById('protBar');
-  if (protBar) protBar.style.width = Math.min(100, (totalProt / Math.max(1, protGoal)) * 100) + '%';
-  document.getElementById('mealsCountBadge').textContent = `${state.mealsToday.length} ${state.mealsToday.length === 1 ? 'registro' : 'registros'}`;
+  document.getElementById('kcalConsumed').textContent = consumed.kcal;
+  document.getElementById('kcalGoalText').textContent = `/ ${goals.kcal}`;
+  document.getElementById('protConsumed').textContent = `${consumed.prot}/${goals.prot}g`;
+  document.getElementById('carbsConsumed').textContent = `${consumed.carbs}/${goals.carbs}g`;
+  document.getElementById('fatConsumed').textContent = `${consumed.fat}/${goals.fat}g`;
+  document.getElementById('protBar').style.width = Math.min(100, (consumed.prot / Math.max(1, goals.prot)) * 100) + '%';
+  document.getElementById('carbsBar').style.width = Math.min(100, (consumed.carbs / Math.max(1, goals.carbs)) * 100) + '%';
+  document.getElementById('fatBar').style.width = Math.min(100, (consumed.fat / Math.max(1, goals.fat)) * 100) + '%';
 
-  const list = document.getElementById('mealsTodayList');
-  if (!state.mealsToday.length) {
-    list.innerHTML = `<div class="text-center py-7 text-xs text-muted">Sin comidas registradas este día. Toca <strong class="text-main">+ Anotar comida</strong> para empezar.</div>`;
-    return;
+  // Render 7-Day Weekly Calorie Balance
+  const last7 = [];
+  for (let i = -6; i <= 0; i++) {
+    const f = getLocalDateStr(i);
+    const dayKcal = state.mealsHist.filter(m => m.fecha === f).reduce((a, m) => a + (Number(m.kcal) || 0), 0);
+    last7.push({ fecha: f, shortDay: getShortDayLetter(f), kcal: Math.round(dayKcal) });
   }
+  const activeDays = last7.filter(d => d.kcal > 0);
+  const avgKcal = activeDays.length ? Math.round(activeDays.reduce((a, d) => a + d.kcal, 0) / activeDays.length) : 0;
+  const avgEl = document.getElementById('weeklyAvgKcalBadge');
+  if (avgEl) avgEl.textContent = `Prom: ${avgKcal} kcal`;
+  renderWeeklyCalorieBars('weeklyCalorieBars', last7, goals.kcal, state.selectedDate);
 
-  list.innerHTML = state.mealsToday.map((m, idx) => `
-    <div class="card-soft p-3 flex items-center justify-between gap-2.5">
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${MOMENTO_PILL[m.momento] || 'bg-slate-500/15 text-muted'}">${m.momento}</span>
-          <span class="text-sm font-bold text-main truncate">${m.alimento}</span>
-        </div>
-        <div class="text-[11px] text-muted mt-1 flex items-center gap-2">
-          <span>${m.hora || ''}</span>
-          <span>·</span>
-          <span class="text-emerald-400 font-semibold">${m.prot}g proteína</span>
-        </div>
-      </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <span class="text-sm font-extrabold text-main tabular-nums mr-1">${m.kcal} <span class="text-[10px] font-medium text-muted">cal</span></span>
-        <button onclick="window.app.openEditMealModal(${idx})" class="pressable w-7 h-7 rounded-lg card text-sky-400 flex items-center justify-center text-xs" title="Editar">✎</button>
-        <button onclick="window.app.removeMealLocal(${idx})" class="pressable w-7 h-7 rounded-lg card text-muted hover:text-rose-400 flex items-center justify-center text-xs" title="Borrar">✕</button>
-      </div>
-    </div>
-  `).join('');
-}
+  // Render 4 Meal Slots (Desayuno, Comida, Cena, Snacks)
+  const slotsBox = document.getElementById('mealSlotsContainer');
+  if (!slotsBox) return;
 
-async function addMealManual() {
-  const alimento = document.getElementById('mealNameInput').value.trim();
-  const kcal = Number(document.getElementById('mealKcalInput').value) || 0;
-  const prot = Number(document.getElementById('mealProtInput').value) || 0;
-  const momento = document.getElementById('mealMomentoInput').value;
-  if (!alimento || !kcal) return toast('Escribe el alimento y sus calorías');
-  await pushMealLog({ momento, alimento, kcal, prot });
-  document.getElementById('mealNameInput').value = '';
-  document.getElementById('mealKcalInput').value = '';
-  document.getElementById('mealProtInput').value = '';
-  closeMealSheet();
-  toast(`+${kcal} calorías registradas ✓`);
+  slotsBox.innerHTML = MEAL_SLOTS.map(slot => {
+    const slotMeals = state.mealsToday
+      .map((m, idx) => ({ m, idx }))
+      .filter(({ m }) => {
+        const mom = m.momento || 'Comida';
+        if (slot.key === 'Colación') return mom === 'Colación' || mom === 'Snacks' || mom === 'Snack';
+        return mom === slot.key;
+      });
+    const subKcal = slotMeals.reduce((a, x) => a + (Number(x.m.kcal) || 0), 0);
+    const subProt = slotMeals.reduce((a, x) => a + (Number(x.m.prot) || 0), 0);
+
+    return `
+      <div class="card p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-9 h-9 rounded-xl card-soft flex items-center justify-center text-base shrink-0">${slot.icon}</span>
+            <div class="min-w-0">
+              <div class="text-sm font-extrabold text-main leading-tight">${slot.label}</div>
+              <div class="text-[11px] text-muted tabular-nums">${subKcal > 0 ? `<strong class="text-main">${subKcal} kcal</strong> · ${Math.round(subProt)}g prot` : 'Sin registros'}</div>
+            </div>
+          </div>
+          <button onclick="window.app.openMealSheet('search','${slot.key}')" class="pressable px-3 py-2 rounded-xl btn-primary text-xs font-bold shrink-0 flex items-center gap-1">
+            <span>+</span> Agregar
+          </button>
+        </div>
+        ${slotMeals.length ? `
+          <div class="space-y-1.5 pt-1 border-t border-[var(--border)]">
+            ${slotMeals.map(({ m, idx }) => `
+              <div class="card-soft p-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs sm:text-sm font-bold text-main truncate">${escapeHtml(m.alimento)}</div>
+                  <div class="text-[10px] text-muted mt-0.5 tabular-nums">${m.hora || ''} · <span class="text-emerald-400 font-semibold">${Math.round(m.prot || 0)}g P</span>${(m.carbs || m.fat) ? ` · ${Math.round(m.carbs || 0)}g C · ${Math.round(m.fat || 0)}g G` : ''}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <span class="text-xs sm:text-sm font-extrabold text-main tabular-nums mr-1">${m.kcal}</span>
+                  <button onclick="window.app.openEditMealModal(${idx})" class="pressable w-7 h-7 rounded-lg card text-sky-400 flex items-center justify-center text-xs" title="Editar">✎</button>
+                  <button onclick="window.app.removeMealLocal(${idx})" class="pressable w-7 h-7 rounded-lg card text-muted hover:text-rose-400 flex items-center justify-center text-xs" title="Borrar">✕</button>
+                </div>
+              </div>`).join('')}
+          </div>` : ''}
+      </div>`;
+  }).join('');
 }
 
 function persistMealsLocal() {
@@ -890,19 +1292,27 @@ function persistMealsLocal() {
 async function pushMealLog(m) {
   const now = new Date();
   const targetDate = m.fecha || state.selectedDate || getLocalDateStr(0);
-  const entry = { id: 'm_' + Date.now(), fecha: targetDate, hora: now.toTimeString().slice(0, 5), ...m };
+  const entry = {
+    id: 'm_' + Date.now(),
+    fecha: targetDate,
+    hora: now.toTimeString().slice(0, 5),
+    momento: m.momento || 'Comida',
+    alimento: m.alimento,
+    kcal: Math.round(Number(m.kcal) || 0),
+    prot: Math.round(Number(m.prot) || 0),
+    carbs: Math.round(Number(m.carbs) || 0),
+    fat: Math.round(Number(m.fat) || 0)
+  };
   state.mealsHist.unshift(entry);
   state.mealsToday = getMealsForDate(state.selectedDate);
   persistMealsLocal();
   const recents = JSON.parse(localStorage.getItem(uKey('recent_meals')) || '[]').filter(x => x.alimento !== entry.alimento);
-  recents.unshift({ momento: entry.momento, alimento: entry.alimento, kcal: entry.kcal, prot: entry.prot });
-  localStorage.setItem(uKey('recent_meals'), JSON.stringify(recents.slice(0, 8)));
+  recents.unshift({ momento: entry.momento, alimento: entry.alimento, kcal: entry.kcal, prot: entry.prot, carbs: entry.carbs, fat: entry.fat });
+  localStorage.setItem(uKey('recent_meals'), JSON.stringify(recents.slice(0, 10)));
   renderMeals();
   triggerPop('kcalRemainingBig');
   if (state.gasUrl) {
-    try {
-      await postGas({ action: 'addMealLog', userId: state.currentUserId, data: entry });
-    } catch {}
+    try { await postGas({ action: 'addMealLog', userId: state.currentUserId, data: entry }); } catch {}
   }
 }
 
@@ -911,12 +1321,15 @@ function openEditMealModal(idx) {
   if (!m) return;
   state.editingMeal = {
     idx, fecha: m.fecha, oldAlimento: m.alimento, oldKcal: Number(m.kcal) || 0,
-    baseKcal: Number(m.kcal) || 0, baseProt: Number(m.prot) || 0, ref: m
+    baseKcal: Number(m.kcal) || 0, baseProt: Number(m.prot) || 0,
+    baseCarbs: Number(m.carbs) || 0, baseFat: Number(m.fat) || 0, ref: m
   };
   document.getElementById('editMealName').value = m.alimento;
   document.getElementById('editMealMomento').value = m.momento || 'Comida';
-  document.getElementById('editMealKcal').value = m.kcal;
-  document.getElementById('editMealProt').value = m.prot;
+  document.getElementById('editMealKcal').value = m.kcal || 0;
+  document.getElementById('editMealProt').value = m.prot || 0;
+  document.getElementById('editMealCarbs').value = m.carbs || 0;
+  document.getElementById('editMealFat').value = m.fat || 0;
   document.getElementById('editMealModal').classList.remove('hidden');
   pushNavState({ modal: 'editMeal' });
 }
@@ -927,9 +1340,24 @@ function closeEditMealModal() {
 }
 
 function scaleEditMeal(mult) {
-  if (!state.editingMeal) return;
-  document.getElementById('editMealKcal').value = Math.round(state.editingMeal.baseKcal * mult);
-  document.getElementById('editMealProt').value = Math.round(state.editingMeal.baseProt * mult);
+  const ed = state.editingMeal;
+  if (!ed) return;
+  document.getElementById('editMealKcal').value = Math.round(ed.baseKcal * mult);
+  document.getElementById('editMealProt').value = Math.round(ed.baseProt * mult);
+  document.getElementById('editMealCarbs').value = Math.round(ed.baseCarbs * mult);
+  document.getElementById('editMealFat').value = Math.round(ed.baseFat * mult);
+}
+
+async function saveEditingMealAsCombo() {
+  const name = document.getElementById('editMealName').value.trim();
+  const momento = document.getElementById('editMealMomento').value;
+  const kcal = Number(document.getElementById('editMealKcal').value) || 0;
+  const prot = Number(document.getElementById('editMealProt').value) || 0;
+  const carbs = Number(document.getElementById('editMealCarbs').value) || 0;
+  const fat = Number(document.getElementById('editMealFat').value) || 0;
+  if (!name) return;
+  await saveNewCombo({ name, momento, kcal, prot, carbs, fat });
+  toast('Guardado en ⭐ Mis Combos ✓');
 }
 
 async function saveEditedMeal() {
@@ -939,12 +1367,12 @@ async function saveEditedMeal() {
   const momento = document.getElementById('editMealMomento').value;
   const kcal = Math.max(0, Number(document.getElementById('editMealKcal').value) || 0);
   const prot = Math.max(0, Number(document.getElementById('editMealProt').value) || 0);
+  const carbs = Math.max(0, Number(document.getElementById('editMealCarbs').value) || 0);
+  const fat = Math.max(0, Number(document.getElementById('editMealFat').value) || 0);
   if (!alimento) return toast('Escribe el nombre del alimento');
 
-  ed.ref.alimento = alimento;
-  ed.ref.momento = momento;
-  ed.ref.kcal = kcal;
-  ed.ref.prot = prot;
+  ed.ref.alimento = alimento; ed.ref.momento = momento;
+  ed.ref.kcal = kcal; ed.ref.prot = prot; ed.ref.carbs = carbs; ed.ref.fat = fat;
   state.mealsToday = getMealsForDate(state.selectedDate);
   persistMealsLocal();
   renderMeals();
@@ -956,7 +1384,7 @@ async function saveEditedMeal() {
       await postGas({
         action: 'updateMealLog',
         userId: state.currentUserId,
-        data: { fecha: ed.fecha, oldAlimento: ed.oldAlimento, oldKcal: ed.oldKcal, momento, alimento, kcal, prot }
+        data: { fecha: ed.fecha, oldAlimento: ed.oldAlimento, oldKcal: ed.oldKcal, momento, alimento, kcal, prot, carbs, fat }
       });
     } catch {}
   }
@@ -971,13 +1399,244 @@ async function removeMealLocal(idx) {
   persistMealsLocal();
   renderMeals();
   if (state.gasUrl) {
-    try {
-      await postGas({ action: 'deleteMealLog', userId: state.currentUserId, data: removed });
-    } catch {}
+    try { await postGas({ action: 'deleteMealLog', userId: state.currentUserId, data: removed }); } catch {}
   }
 }
 
-// --- HOY (AGUA + HÁBITOS CON GUARDADO 100% GARANTIZADO) ---
+// =========================================================================
+// SUPERPODERES IA: ¿QUÉ CENO HOY?, COMER FUERA, BATCH PLANNER, LAB & TICKET
+// =========================================================================
+function openDayCloserModal() {
+  const { remaining } = getTodayTotalsAndRemaining();
+  const box = document.getElementById('dayCloserStats');
+  if (box) {
+    box.innerHTML = `
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">Te quedan</span><strong class="text-main tabular-nums">${remaining.kcal} cal</strong></div>
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">Prot</span><strong class="text-emerald-400 tabular-nums">${remaining.prot}g</strong></div>
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">Carbs</span><strong class="text-amber-400 tabular-nums">${remaining.carbs}g</strong></div>
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">Grasa</span><strong class="text-sky-400 tabular-nums">${remaining.fat}g</strong></div>`;
+  }
+  document.getElementById('dayCloserResult').classList.add('hidden');
+  document.getElementById('dayCloserModal').classList.remove('hidden');
+  pushNavState({ modal: 'dayCloser' });
+}
+function closeDayCloserModal() { document.getElementById('dayCloserModal').classList.add('hidden'); }
+
+async function runDayCloserAI() {
+  if (!state.gasUrl) return toast('Falta configurar el enlace /exec');
+  const { remaining } = getTodayTotalsAndRemaining();
+  const ingredients = document.getElementById('dayCloserIng')?.value.trim() || '';
+  const hr = new Date().getHours();
+  const momento = hr < 12 ? 'Desayuno' : hr < 17 ? 'Comida' : 'Cena';
+  const btn = document.getElementById('dayCloserBtn');
+  const resBox = document.getElementById('dayCloserResult');
+  btn.textContent = 'Calculando opciones exactas...'; btn.disabled = true;
+  try {
+    const res = await fetch(state.gasUrl, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'suggestDayCloser', userId: state.currentUserId, remaining, ingredients, momento })
+    });
+    const data = await res.json();
+    if (data.status !== 'ok' || !data.plan) throw new Error(data.message);
+    const p = data.plan;
+    resBox.innerHTML = `
+      ${p.mensaje ? `<p class="text-xs text-emerald-400 font-semibold">💡 ${escapeHtml(p.mensaje)}</p>` : ''}
+      ${(p.opciones || []).map(op => `
+        <div class="card-soft p-3.5 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div><strong class="text-sm text-main">${escapeHtml(op.titulo)}</strong><div class="text-[11px] text-muted">${escapeHtml(op.tiempo || '10 min')}</div></div>
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold shrink-0">${op.kcal} cal</span>
+          </div>
+          <div class="text-[11px] text-muted">${op.prot}g P · ${op.carbs || 0}g C · ${op.fat || 0}g G</div>
+          <ul class="list-disc pl-4 text-xs text-main space-y-0.5">${(op.ingredientes || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+          <p class="text-xs text-muted">${escapeHtml(op.pasos || '')}</p>
+          <button onclick="window.app.pickRecipeForMeal('${escapeJsStr(op.titulo)}','${momento}',${op.kcal || 0},${op.prot || 0},${op.carbs || 0},${op.fat || 0}); window.app.closeDayCloserModal();" class="pressable w-full btn-emerald py-2.5 rounded-xl text-xs font-bold">+ Registrar en ${momento} (${op.kcal} cal)</button>
+        </div>`).join('')}`;
+    resBox.classList.remove('hidden');
+  } catch { toast('Error consultando la IA'); }
+  finally { btn.textContent = '✨ Sugerir 2 opciones exactas'; btn.disabled = false; }
+}
+
+// Modo Comer Fuera
+function openEatingOutModal() {
+  document.getElementById('eatingOutResult').classList.add('hidden');
+  document.getElementById('eatingOutModal').classList.remove('hidden');
+  pushNavState({ modal: 'eatingOut' });
+}
+function closeEatingOutModal() { document.getElementById('eatingOutModal').classList.add('hidden'); }
+
+async function runEatingOutAI(presetPlace) {
+  const place = presetPlace || document.getElementById('eatingOutCustomInput')?.value.trim();
+  if (!place) return toast('Elige o escribe el lugar');
+  const { remaining } = getTodayTotalsAndRemaining();
+  const box = document.getElementById('eatingOutResult');
+  box.innerHTML = `<div class="card-soft p-4 text-center text-xs text-muted">Buscando mejores opciones en <strong>${escapeHtml(place)}</strong> para tus ${remaining.kcal} kcal libres...</div>`;
+  box.classList.remove('hidden');
+  try {
+    const res = await fetch(state.gasUrl, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'eatingOutCoach', userId: state.currentUserId, place, remaining })
+    });
+    const data = await res.json();
+    if (data.status !== 'ok' || !data.coach) throw new Error(data.message);
+    const c = data.coach;
+    box.innerHTML = `
+      <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-main"><strong>Tip para ${escapeHtml(place)}:</strong> ${escapeHtml(c.consejo || '')}</div>
+      ${(c.evitar || []).length ? `<div class="text-xs text-rose-400"><strong>Evita pedir:</strong> ${c.evitar.map(escapeHtml).join(' · ')}</div>` : ''}
+      <div class="space-y-2">
+        ${(c.opciones || []).map(op => `
+          <div class="card-soft p-3 space-y-1.5">
+            <div class="flex justify-between gap-2"><strong class="text-xs sm:text-sm text-main">${escapeHtml(op.nombre)}</strong><span class="text-xs font-extrabold text-emerald-400 shrink-0">${op.kcal} cal</span></div>
+            <p class="text-[11px] text-muted">${escapeHtml(op.detalle || '')} · ${op.prot || 0}g P · ${op.carbs || 0}g C · ${op.fat || 0}g G</p>
+            <button onclick="window.app.pickRecipeForMeal('${escapeJsStr(op.nombre)}','Comida',${op.kcal || 0},${op.prot || 0},${op.carbs || 0},${op.fat || 0}); window.app.closeEatingOutModal();" class="pressable w-full btn-primary py-2 rounded-xl text-xs font-bold">+ Registrar si pido esto</button>
+          </div>`).join('')}
+      </div>`;
+  } catch {
+    box.innerHTML = '<p class="text-xs text-rose-400 text-center py-3">No se pudo consultar la IA.</p>';
+  }
+}
+
+// Planificador Semanal Batch por Presupuesto
+function openBatchPlanModal() {
+  document.getElementById('batchBudgetIn').value = state.superBudget || 900;
+  document.getElementById('batchPlanResult').classList.add('hidden');
+  document.getElementById('batchPlanModal').classList.remove('hidden');
+  pushNavState({ modal: 'batchPlan' });
+}
+function closeBatchPlanModal() { document.getElementById('batchPlanModal').classList.add('hidden'); }
+
+async function runBatchPlanAI() {
+  const budget = Number(document.getElementById('batchBudgetIn').value) || 900;
+  const days = Number(document.getElementById('batchDaysIn').value) || 4;
+  const people = Number(document.getElementById('batchPeopleIn').value) || 1;
+  const notes = document.getElementById('batchNotesIn').value.trim();
+  const btn = document.getElementById('batchPlanBtn');
+  const box = document.getElementById('batchPlanResult');
+  btn.textContent = 'Armando menú y compras...'; btn.disabled = true;
+  try {
+    const res = await fetch(state.gasUrl, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'planWeeklyBatch', userId: state.currentUserId, budget, days, people, notes })
+    });
+    const data = await res.json();
+    if (data.status !== 'ok' || !data.plan) throw new Error(data.message);
+    state.pendingBatchPlan = data.plan;
+    const p = data.plan;
+    box.innerHTML = `
+      <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-main space-y-1">
+        <div class="flex justify-between font-bold"><span class="text-emerald-400">Estrategia Batch</span><span>Est: $${p.costoEstimado || budget}</span></div>
+        <p>${escapeHtml(p.resumen || '')}</p>
+      </div>
+      <div class="space-y-1.5">
+        ${(p.menu || []).map(m => `
+          <div class="card-soft p-2.5 text-xs">
+            <div class="flex justify-between font-bold text-main"><span>${escapeHtml(m.momento)}: ${escapeHtml(m.platillo)}</span><span class="text-emerald-400">${m.kcal} cal</span></div>
+            <div class="text-[11px] text-muted mt-0.5">${escapeHtml(m.tipBatch || '')}</div>
+          </div>`).join('')}
+      </div>
+      ${(p.compras || []).length ? `<button onclick="window.app.applyBatchPlanToShopping()" class="pressable w-full btn-emerald py-3 rounded-xl text-xs sm:text-sm font-bold">🛒 Enviar ${(p.compras || []).length} productos a mi Súper ($)</button>` : ''}`;
+    box.classList.remove('hidden');
+  } catch { toast('Error armando el plan batch'); }
+  finally { btn.textContent = '✨ Armar Menú y Compras'; btn.disabled = false; }
+}
+
+function applyBatchPlanToShopping() {
+  const p = state.pendingBatchPlan;
+  if (!p || !Array.isArray(p.compras)) return;
+  state.shoppingItems = p.compras.map((c, idx) => ({
+    id: 'bp_' + Date.now() + '_' + idx,
+    name: c.name,
+    price: Number(c.price) || 0,
+    cat: c.cat || 'Batch',
+    checked: false,
+    isCustom: true
+  }));
+  saveShoppingLocal();
+  renderShopping();
+  closeBatchPlanModal();
+  switchTab('progreso', 'Súper y Progreso');
+  switchSubTab('super');
+  toast('Lista del súper actualizada con tu plan Batch ✓');
+}
+
+// Lector IA de Foto de Estudios de Laboratorio
+async function handleLabPhoto(e) {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const btn = document.getElementById('scanLabBtn');
+  const expBox = document.getElementById('labAiExplainBox');
+  btn.textContent = 'Leyendo hoja con IA...'; btn.disabled = true;
+  try {
+    const { base64 } = await compressImageToBase64(file, 1100, 0.78);
+    const prevLab = state.labs.length ? state.labs[0] : null;
+    const res = await fetch(state.gasUrl, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'scanLabImage', userId: state.currentUserId, imageBase64: base64, mimeType: 'image/jpeg', prevLab })
+    });
+    const data = await res.json();
+    if (data.status !== 'ok' || !data.lab) throw new Error(data.message);
+    const l = data.lab;
+    if (l.fecha) document.getElementById('labFecha').value = l.fecha;
+    if (l.glucosa !== null && l.glucosa !== undefined) document.getElementById('labGlucosa').value = l.glucosa;
+    if (l.trigliceridos !== null && l.trigliceridos !== undefined) document.getElementById('labTrig').value = l.trigliceridos;
+    if (l.colesterol !== null && l.colesterol !== undefined) document.getElementById('labCol').value = l.colesterol;
+    if (l.alt !== null && l.alt !== undefined) document.getElementById('labAlt').value = l.alt;
+    if (l.ast !== null && l.ast !== undefined) document.getElementById('labAst').value = l.ast;
+    if (l.hba1c !== null && l.hba1c !== undefined) document.getElementById('labHba1c').value = l.hba1c;
+    if (l.notas) document.getElementById('labNotas').value = l.notas;
+    if (l.explicacion && expBox) {
+      expBox.innerHTML = `<strong class="text-emerald-400 block mb-1">Lectura IA (revisa antes de guardar):</strong>${escapeHtml(l.explicacion)}`;
+      expBox.classList.remove('hidden');
+    }
+    toast('Valores leídos · revisa y toca Guardar ✓');
+  } catch { toast('No se pudo leer la hoja; intenta con mejor luz'); }
+  finally { btn.textContent = '📷 Leer hoja de laboratorio con IA (auto-rellena)'; btn.disabled = false; }
+}
+
+// Lector IA de Ticket del Súper
+async function handleReceiptImage(e) {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const btn = document.getElementById('scanReceiptBtn');
+  btn.textContent = 'Leyendo ticket con IA...'; btn.disabled = true;
+  try {
+    const { base64 } = await compressImageToBase64(file, 1100, 0.78);
+    const res = await fetch(state.gasUrl, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'scanReceiptImage', userId: state.currentUserId, imageBase64: base64, mimeType: 'image/jpeg' })
+    });
+    const data = await res.json();
+    if (data.status !== 'ok' || !data.receipt) throw new Error(data.message);
+    const items = Array.isArray(data.receipt.items) ? data.receipt.items : [];
+    if (!items.length) return toast('No se encontraron alimentos en el ticket');
+
+    let updated = 0, added = 0;
+    items.forEach((ri, idx) => {
+      const rName = String(ri.name || '').toLowerCase();
+      const price = Math.max(0, Math.round(Number(ri.price) || 0));
+      const existing = state.shoppingItems.find(si => {
+        const w = si.name.toLowerCase().split(' ')[0];
+        return w.length >= 4 && rName.includes(w);
+      });
+      if (existing) {
+        existing.price = price;
+        existing.checked = true;
+        updated++;
+      } else {
+        state.shoppingItems.unshift({ id: 'rc_' + Date.now() + '_' + idx, name: ri.name, price, cat: ri.cat || 'Ticket', checked: true, isCustom: true });
+        added++;
+      }
+    });
+    saveShoppingLocal();
+    renderShopping();
+    toast(`Ticket leído: ${updated} actualizados, ${added} nuevos ✓`);
+  } catch { toast('No se pudo leer el ticket'); }
+  finally { btn.textContent = '🧾 Escanear ticket del súper con IA (actualiza precios)'; btn.disabled = false; }
+}
+
+// --- HOY (AGUA + HÁBITOS) ---
 function renderHoy() {
   const u = getCurrentUser();
   const goalWater = u.waterGoal || 3000;
@@ -1016,11 +1675,7 @@ function addWater(ml) {
   saveHoy();
   triggerPop('waterLiters');
 }
-
-function toggleHabit(key) {
-  state.hoy[key] = !state.hoy[key];
-  saveHoy();
-}
+function toggleHabit(key) { state.hoy[key] = !state.hoy[key]; saveHoy(); }
 
 function flushPendingHoyNow(useKeepalive) {
   clearTimeout(state.hoySyncTimer);
@@ -1030,15 +1685,12 @@ function flushPendingHoyNow(useKeepalive) {
   const uid = state.currentUserId;
   state.hoyDirty = false;
   state.hoyPendingSnapshot = null;
-  postGas({ action: 'saveDaily', userId: uid, data: snapshot }, { keepalive: Boolean(useKeepalive) })
-    .catch(() => {});
+  postGas({ action: 'saveDaily', userId: uid, data: snapshot }, { keepalive: Boolean(useKeepalive) }).catch(() => {});
 }
 
 function saveHoy() {
   state.hoy.fecha = state.selectedDate || getLocalDateStr(0);
-  if (state.hoy.fecha === getLocalDateStr(0)) {
-    localStorage.setItem(uKey('hoy'), JSON.stringify(state.hoy));
-  }
+  if (state.hoy.fecha === getLocalDateStr(0)) localStorage.setItem(uKey('hoy'), JSON.stringify(state.hoy));
   const idx = state.diarioHist.findIndex(d => d.fecha === state.hoy.fecha);
   if (idx >= 0) state.diarioHist[idx] = { ...state.hoy };
   else state.diarioHist.push({ ...state.hoy });
@@ -1053,12 +1705,9 @@ function saveHoy() {
   updateSyncBadge('Guardando...', 'syncing');
 
   clearTimeout(state.hoySyncTimer);
-  state.hoySyncTimer = setTimeout(() => {
-    flushPendingHoyNow(false);
-  }, 350);
+  state.hoySyncTimer = setTimeout(() => flushPendingHoyNow(false), 350);
 }
 
-// Garantizar guardado si cierras la app o cambias de pestaña justo después de sumar agua
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     if (state.hoyDirty) flushPendingHoyNow(true);
@@ -1066,78 +1715,215 @@ document.addEventListener('visibilitychange', () => {
     autoSyncSafe();
   }
 });
-window.addEventListener('pagehide', () => {
-  if (state.hoyDirty) flushPendingHoyNow(true);
-});
+window.addEventListener('pagehide', () => { if (state.hoyDirty) flushPendingHoyNow(true); });
 
+// Analista Semanal + Ajustador Dinámico de Meta
 async function generateWeeklyReport() {
   if (!state.gasUrl) return toast('Configura la URL de Apps Script');
   const btn = document.getElementById('weeklyReportBtn');
   const box = document.getElementById('weeklyReportBox');
   btn.disabled = true;
-  toast('Analizando tu semana con IA...');
+  toast('Analizando tus últimas 2 semanas...');
+
+  // Resumen real diario de calorías y proteína para detectar fugas de fin de semana
+  const byDay = {};
+  state.mealsHist.forEach(m => {
+    if (!byDay[m.fecha]) byDay[m.fecha] = { fecha: m.fecha, kcal: 0, prot: 0 };
+    byDay[m.fecha].kcal += Number(m.kcal) || 0;
+    byDay[m.fecha].prot += Number(m.prot) || 0;
+  });
+  const mealsSummary = Object.values(byDay).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(-14);
+
   try {
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'weeklyReport', userId: state.currentUserId, userProfile: getCurrentUser(), diarioHist: state.diarioHist, progreso: state.progreso, labs: state.labs })
+      body: JSON.stringify({ action: 'weeklyReport', userId: state.currentUserId, userProfile: getCurrentUser(), diarioHist: state.diarioHist, mealsSummary, progreso: state.progreso, labs: state.labs })
     });
     const data = await res.json();
     if (data.status !== 'ok') throw new Error(data.message);
     const r = data.report;
+    const currGoal = getCurrentUser().kcalGoal;
+    const sugGoal = r.metaSugerida ? Number(r.metaSugerida.kcalGoal) : currGoal;
+
     box.innerHTML = `
-      <div class="flex justify-between items-center"><span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Consulta Semanal IA</span><span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold">${r.calificacion}</span></div>
-      <p class="text-sm text-main leading-relaxed">${r.resumen}</p>
-      <div class="space-y-1"><p class="text-xs font-bold text-amber-400">Patrones detectados:</p><ul class="list-disc pl-5 text-xs text-muted space-y-1">${(r.hallazgos || []).map(x => `<li>${x}</li>`).join('')}</ul></div>
-      <div class="space-y-1"><p class="text-xs font-bold text-emerald-400">Plan próxima semana:</p><ul class="list-disc pl-5 text-xs text-main space-y-1">${(r.planProximaSemana || []).map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+      <div class="flex justify-between items-center"><span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Analista Semanal IA</span><span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold">${escapeHtml(r.calificacion || '')}</span></div>
+      <p class="text-sm text-main leading-relaxed">${escapeHtml(r.resumen || '')}</p>
+      <div class="space-y-1"><p class="text-xs font-bold text-amber-400">Patrones detectados:</p><ul class="list-disc pl-5 text-xs text-muted space-y-1">${(r.hallazgos || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul></div>
+      <div class="space-y-1"><p class="text-xs font-bold text-emerald-400">Plan próxima semana:</p><ul class="list-disc pl-5 text-xs text-main space-y-1">${(r.planProximaSemana || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul></div>
+      ${r.metaSugerida ? `
+        <div class="card-soft p-3 flex items-center justify-between gap-2">
+          <div class="text-xs"><strong class="text-sky-400">Meta sugerida: ${sugGoal} kcal</strong><div class="text-[11px] text-muted">${escapeHtml(r.metaSugerida.motivo || '')}</div></div>
+          ${sugGoal && sugGoal !== currGoal ? `<button onclick="window.app.applySuggestedKcalGoal(${sugGoal})" class="pressable px-3 py-2 rounded-xl btn-primary text-xs font-bold shrink-0">Aplicar</button>` : ''}
+        </div>` : ''}`;
     box.classList.remove('hidden');
   } catch { toast('Error generando reporte'); }
   finally { btn.disabled = false; }
 }
 
-// --- ESCÁNER IA ---
+async function applySuggestedKcalGoal(newGoal) {
+  const u = getCurrentUser();
+  u.kcalGoal = Number(newGoal) || u.kcalGoal;
+  localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
+  renderMeals();
+  toast(`Meta actualizada a ${u.kcalGoal} kcal ✓`);
+  try { await postGas({ action: 'updateUser', userId: u.id, data: u }); } catch {}
+}
+
+// =========================================================================
+// ESCÁNER: CÓDIGO DE BARRAS (OPEN FOOD FACTS) + FOTO IA
+// =========================================================================
 function setScanMode(mode) {
+  if (mode !== 'barcode') stopBarcodeCamera();
   state.scanMode = mode;
   const hints = {
+    barcode: 'Escanea el código de barras oficial (Open Food Facts · datos exactos sin IA).',
     label: 'Toma foto a la tabla nutrimental o ingredientes de un producto.',
     meal: 'Toma foto a tu plato servido para calcular calorías exactas por ingrediente.',
     menu: 'Toma foto al menú de un restaurante para saber qué pedir.'
   };
-  document.getElementById('scanModeHint').textContent = hints[mode];
-  ['label', 'meal', 'menu'].forEach(m => {
-    document.getElementById('scanMode-' + m).className = `pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold ${m === mode ? 'btn-primary' : 'text-muted'}`;
+  const hEl = document.getElementById('scanModeHint');
+  if (hEl) hEl.textContent = hints[mode];
+  ['barcode', 'label', 'meal', 'menu'].forEach(m => {
+    const b = document.getElementById('scanMode-' + m);
+    if (b) b.className = `pressable py-2 rounded-xl text-[11px] sm:text-xs font-bold ${m === mode ? 'btn-primary' : 'text-muted'}`;
   });
+  document.getElementById('barcodePanel')?.classList.toggle('hidden', mode !== 'barcode');
+  document.getElementById('photoScanPanel')?.classList.toggle('hidden', mode === 'barcode');
 }
 
-function handleImageSelected(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      const maxDim = 800;
-      let w = img.width, h = img.height;
-      if (w > maxDim || h > maxDim) {
-        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
-        else { w = Math.round(w * maxDim / h); h = maxDim; }
-      }
-      canvas.width = w; canvas.height = h;
-      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
-      document.getElementById('scanPreviewImg').src = dataUrl;
-      document.getElementById('scanPreviewImg').classList.remove('hidden');
-      document.getElementById('scanPlaceholder').classList.add('hidden');
-      state.lastScanBase64 = dataUrl.split(',')[1];
-      const retryBtn = document.getElementById('retryScanBtn');
-      if (retryBtn) retryBtn.classList.remove('hidden');
-      analyzeWithGemini(state.lastScanBase64);
+async function toggleBarcodeCamera() {
+  if (state.barcodeStream) {
+    stopBarcodeCamera();
+    return;
+  }
+  const btn = document.getElementById('startBarcodeBtn');
+  const wrap = document.getElementById('barcodeVideoWrap');
+  const video = document.getElementById('barcodeVideo');
+
+  if (!('BarcodeDetector' in window)) {
+    toast('Tu navegador (iPhone Safari) no soporta cámara directa; escribe el número abajo o usa Etiqueta');
+    document.getElementById('manualBarcodeInput')?.focus();
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    state.barcodeStream = stream;
+    state.barcodeLoopActive = true;
+    video.srcObject = stream;
+    await video.play();
+    wrap.classList.remove('hidden');
+    btn.textContent = '⏹️ Cerrar Cámara';
+
+    const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
+    const scanFrame = async () => {
+      if (!state.barcodeLoopActive || !state.barcodeStream) return;
+      try {
+        const codes = await detector.detect(video);
+        if (codes && codes.length && codes[0].rawValue) {
+          const code = codes[0].rawValue;
+          stopBarcodeCamera();
+          document.getElementById('manualBarcodeInput').value = code;
+          lookupBarcode(code);
+          return;
+        }
+      } catch {}
+      requestAnimationFrame(scanFrame);
     };
-    img.onerror = () => toast('No se pudo leer esa imagen.');
-    img.src = ev.target.result;
-  };
-  reader.readAsDataURL(file);
+    requestAnimationFrame(scanFrame);
+  } catch {
+    stopBarcodeCamera();
+    toast('No se pudo abrir la cámara; escribe el código de barras abajo');
+  }
+}
+
+function stopBarcodeCamera() {
+  state.barcodeLoopActive = false;
+  if (state.barcodeStream) {
+    state.barcodeStream.getTracks().forEach(t => t.stop());
+    state.barcodeStream = null;
+  }
+  const wrap = document.getElementById('barcodeVideoWrap');
+  if (wrap) wrap.classList.add('hidden');
+  const btn = document.getElementById('startBarcodeBtn');
+  if (btn) btn.textContent = '📷 Abrir Cámara Barras';
+}
+
+function lookupBarcodeManual() {
+  const code = (document.getElementById('manualBarcodeInput')?.value || '').trim().replace(/\D/g, '');
+  if (code.length < 6) return toast('Escribe un código de barras válido (8 a 13 dígitos)');
+  lookupBarcode(code);
+}
+
+async function lookupBarcode(code) {
+  const box = document.getElementById('scanResultBox');
+  box.innerHTML = `<div class="text-center py-6 text-xs text-muted">Consultando tabla oficial para código <strong>${escapeHtml(code)}</strong>...</div>`;
+  box.classList.remove('hidden');
+  try {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`);
+    const data = await res.json();
+    if (!data || data.status !== 1 || !data.product) {
+      box.innerHTML = `<div class="space-y-2 text-center py-4"><p class="text-sm font-bold text-amber-400">Producto no encontrado en Open Food Facts</p><p class="text-xs text-muted">Cambia a la pestaña <strong>Etiqueta</strong> arriba para tomarle foto a la tabla nutrimental.</p></div>`;
+      return;
+    }
+    const p = data.product;
+    const n = p.nutriments || {};
+    const name = p.product_name_es || p.product_name || p.brands || ('Producto ' + code);
+    const servSize = p.serving_size || '100 g';
+    const hasServing = Number(n['energy-kcal_serving']) > 0;
+    const kcal = Math.round(hasServing ? Number(n['energy-kcal_serving']) : (Number(n['energy-kcal_100g']) || 0));
+    const prot = Math.round((hasServing ? Number(n.proteins_serving) : Number(n.proteins_100g)) || 0);
+    const carbs = Math.round((hasServing ? Number(n.carbohydrates_serving) : Number(n.carbohydrates_100g)) || 0);
+    const fat = Math.round((hasServing ? Number(n.fat_serving) : Number(n.fat_100g)) || 0);
+    const sugars100 = Number(n.sugars_100g) || 0;
+    const sodium100mg = Math.round((Number(n.sodium_100g) || 0) * 1000);
+
+    const alertas = [];
+    if (sugars100 > 10) alertas.push(`⚠️ Alto en azúcar (${sugars100.toFixed(1)}g / 100g)`);
+    if (sodium100mg > 400) alertas.push(`⚠️ Alto en sodio (${sodium100mg}mg / 100g)`);
+    if (!alertas.length) alertas.push('✅ Bajo en azúcares y sodio moderado');
+
+    const veredicto = (sugars100 > 12 || sodium100mg > 500) ? 'ROJO' : (sugars100 > 5 || sodium100mg > 300) ? 'AMARILLO' : 'VERDE';
+    state.pendingScanResult = {
+      producto: name,
+      veredicto,
+      confianza: 'ALTA',
+      baseKcal: kcal,
+      baseProt: prot,
+      baseCarbs: carbs,
+      baseFat: fat,
+      nota_calculo: `Datos oficiales Open Food Facts · Base: ${hasServing ? servSize : '100 g'} (Código ${code})`,
+      resumen: `${p.brands ? p.brands + ' · ' : ''}Azúcar: ${sugars100.toFixed(1)}g/100g · Sodio: ${sodium100mg}mg/100g.`,
+      alertas,
+      porcion: hasServing ? servSize : '100 g',
+      sustituto: veredicto === 'ROJO' ? 'Busca versión natural sin azúcar ni sodio añadido' : 'Buena opción dentro de tus calorías',
+      mult: 1
+    };
+    renderScanResultBox(1);
+    state.escaneos.unshift({ fecha: 'Ahora', modo: 'barcode', producto: name, veredicto, resumen: state.pendingScanResult.resumen });
+    localStorage.setItem(uKey('escaneos'), JSON.stringify(state.escaneos.slice(0, 15)));
+    renderScanHistory();
+  } catch {
+    box.innerHTML = '<p class="text-xs text-rose-400 text-center py-4">Error consultando Open Food Facts.</p>';
+  }
+}
+
+async function handleImageSelected(e) {
+  const file = e.target.files[0];
   e.target.value = '';
+  if (!file) return;
+  try {
+    const { dataUrl, base64 } = await compressImageToBase64(file, 800, 0.68);
+    document.getElementById('scanPreviewImg').src = dataUrl;
+    document.getElementById('scanPreviewImg').classList.remove('hidden');
+    document.getElementById('scanPlaceholder').classList.add('hidden');
+    state.lastScanBase64 = base64;
+    const retryBtn = document.getElementById('retryScanBtn');
+    if (retryBtn) retryBtn.classList.remove('hidden');
+    analyzeWithGemini(base64);
+  } catch {
+    toast('No se pudo leer esa imagen.');
+  }
 }
 
 function retryLastScan() {
@@ -1166,15 +1952,7 @@ async function analyzeWithGemini(base64) {
 
     if (!data || data.status !== 'ok' || !data.result) {
       const errMsg = (data && data.message) ? data.message : 'La IA no respondió bien. Intenta de nuevo.';
-      box.innerHTML = `
-        <div class="space-y-3 text-left">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="font-bold text-base text-rose-400">No se pudo analizar</h3>
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400">Error</span>
-          </div>
-          <p class="text-xs text-muted leading-relaxed">${errMsg}</p>
-          <button onclick="window.app.retryLastScan()" class="pressable w-full btn-primary font-bold text-sm py-3 rounded-xl">🔄 Reintentar sin tomar otra foto</button>
-        </div>`;
+      box.innerHTML = `<div class="space-y-3 text-left"><h3 class="font-bold text-base text-rose-400">No se pudo analizar</h3><p class="text-xs text-muted">${escapeHtml(errMsg)}</p><button onclick="window.app.retryLastScan()" class="pressable w-full btn-primary font-bold text-sm py-3 rounded-xl">🔄 Reintentar</button></div>`;
       box.classList.remove('hidden');
       return;
     }
@@ -1183,25 +1961,26 @@ async function analyzeWithGemini(base64) {
       state.syncVersion = String(data.version);
       localStorage.setItem(uKey('sync_ver'), state.syncVersion);
     }
-
     const r = data.result;
-    state.pendingScanResult = { ...r, baseKcal: Number(r.kcal) || 0, baseProt: Number(r.prot) || 0, mult: 1 };
+    state.pendingScanResult = { ...r, baseKcal: Number(r.kcal) || 0, baseProt: Number(r.prot) || 0, baseCarbs: Number(r.carbs) || 0, baseFat: Number(r.fat) || 0, mult: 1 };
     renderScanResultBox(1);
     state.escaneos.unshift({ fecha: 'Ahora', modo: state.scanMode, ...r });
     localStorage.setItem(uKey('escaneos'), JSON.stringify(state.escaneos.slice(0, 15)));
     renderScanHistory();
   } catch {
     laser.classList.add('hidden');
-    box.innerHTML = `
-      <div class="space-y-3 text-left">
-        <h3 class="font-bold text-base text-rose-400">Error de conexión</h3>
-        <p class="text-xs text-muted">No se pudo conectar con el servidor de IA. Tu foto sigue lista arriba.</p>
-        <button onclick="window.app.retryLastScan()" class="pressable w-full btn-primary font-bold text-sm py-3 rounded-xl">🔄 Reintentar</button>
-      </div>`;
+    box.innerHTML = `<div class="space-y-3 text-left"><h3 class="font-bold text-base text-rose-400">Error de conexión</h3><button onclick="window.app.retryLastScan()" class="pressable w-full btn-primary font-bold text-sm py-3 rounded-xl">🔄 Reintentar</button></div>`;
     box.classList.remove('hidden');
   } finally {
     if (retryBtn) { retryBtn.disabled = false; retryBtn.textContent = '🔄 Reintentar con esta foto'; }
   }
+}
+
+function confidenceBadgeHtml(conf) {
+  const c = String(conf || 'MEDIA').toUpperCase();
+  if (c === 'ALTA') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">Exacto</span>';
+  if (c === 'BAJA') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-400">Aprox.</span>';
+  return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400">Media</span>';
 }
 
 function renderScanResultBox(mult = 1) {
@@ -1211,6 +1990,8 @@ function renderScanResultBox(mult = 1) {
   r.mult = mult;
   const kcal = Math.round((r.baseKcal || 0) * mult);
   const prot = Math.round((r.baseProt || 0) * mult);
+  const carbs = Math.round((r.baseCarbs || 0) * mult);
+  const fat = Math.round((r.baseFat || 0) * mult);
   const colors = {
     VERDE: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
     AMARILLO: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
@@ -1219,16 +2000,18 @@ function renderScanResultBox(mult = 1) {
   const items = Array.isArray(r.desglose) ? r.desglose : [];
   box.innerHTML = `
     <div class="flex items-center justify-between gap-2">
-      <h3 class="font-extrabold text-base text-main">${r.producto}</h3>
+      <h3 class="font-extrabold text-base text-main">${escapeHtml(r.producto)}</h3>
       <div class="flex items-center gap-1.5 shrink-0">
         ${r.confianza ? confidenceBadgeHtml(r.confianza) : ''}
         <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${colors[r.veredicto] || colors.AMARILLO}">${r.veredicto}</span>
       </div>
     </div>
     ${r.baseKcal > 0 ? `
-      <div class="grid grid-cols-2 gap-2 text-center">
-        <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Calorías (${mult === 0.5 ? '½' : mult === 0.75 ? '¾' : mult + 'x'})</span><strong class="text-base text-main">${kcal} cal</strong></div>
-        <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Proteína</span><strong class="text-base text-emerald-400">${prot} g</strong></div>
+      <div class="grid grid-cols-4 gap-1.5 text-center">
+        <div class="card-soft p-2"><span class="text-[10px] text-muted block">Kcal</span><strong class="text-sm text-main">${kcal}</strong></div>
+        <div class="card-soft p-2"><span class="text-[10px] text-muted block">Prot</span><strong class="text-sm text-emerald-400">${prot}g</strong></div>
+        <div class="card-soft p-2"><span class="text-[10px] text-muted block">Carbs</span><strong class="text-sm text-amber-400">${carbs}g</strong></div>
+        <div class="card-soft p-2"><span class="text-[10px] text-muted block">Grasa</span><strong class="text-sm text-sky-400">${fat}g</strong></div>
       </div>
       <div class="grid grid-cols-4 gap-1.5">
         ${[0.5, 0.75, 1, 1.5].map(m => `
@@ -1238,22 +2021,14 @@ function renderScanResultBox(mult = 1) {
     ${items.length ? `
       <div class="space-y-1 text-[11px] card-soft p-2.5">
         <div class="font-bold text-main mb-1">Desglose por ingrediente:</div>
-        ${items.map(d => `
-          <div class="flex justify-between gap-2 text-muted">
-            <span class="truncate">${d.item}${d.porcion ? ` (${d.porcion})` : ''}</span>
-            <span class="shrink-0 tabular-nums text-main font-semibold">${Math.round((d.kcal || 0) * mult)} cal · ${Math.round((d.prot || 0) * mult)}g</span>
-          </div>`).join('')}
+        ${items.map(d => `<div class="flex justify-between gap-2 text-muted"><span class="truncate">${escapeHtml(d.item)}${d.porcion ? ` (${escapeHtml(d.porcion)})` : ''}</span><span class="shrink-0 tabular-nums text-main font-semibold">${Math.round((d.kcal || 0) * mult)} cal · ${Math.round((d.prot || 0) * mult)}g</span></div>`).join('')}
       </div>` : ''}
-    ${r.nota_calculo ? `<p class="text-[11px] text-muted leading-snug">📌 ${r.nota_calculo}</p>` : ''}
-    <p class="text-sm text-main leading-relaxed">${r.resumen}</p>
-    ${r.alertas && r.alertas.length ? `<div class="flex flex-wrap gap-1.5">${r.alertas.map(a => `<span class="text-xs px-2.5 py-1 rounded-lg card-soft text-main">${a}</span>`).join('')}</div>` : ''}
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
-      <div class="card-soft p-3"><span class="text-muted block mb-0.5">Recomendación</span><strong class="text-main">${r.porcion}</strong></div>
-      <div class="card-soft p-3"><span class="text-muted block mb-0.5">Alternativa</span><strong class="text-emerald-400">${r.sustituto}</strong></div>
-    </div>
+    ${r.nota_calculo ? `<p class="text-[11px] text-muted leading-snug">📌 ${escapeHtml(r.nota_calculo)}</p>` : ''}
+    <p class="text-sm text-main leading-relaxed">${escapeHtml(r.resumen || '')}</p>
+    ${r.alertas && r.alertas.length ? `<div class="flex flex-wrap gap-1.5">${r.alertas.map(a => `<span class="text-xs px-2.5 py-1 rounded-lg card-soft text-main">${escapeHtml(a)}</span>`).join('')}</div>` : ''}
     <div class="flex gap-2 pt-2">
-      ${r.baseKcal > 0 ? `<button onclick="window.app.saveScanToHoy()" class="pressable flex-1 btn-emerald font-bold text-xs sm:text-sm py-3 rounded-xl">+ Guardar (${kcal} cal)</button>` : ''}
-      <button onclick="window.app.retryLastScan()" class="pressable px-4 py-3 rounded-xl card-soft text-main font-bold text-xs">🔄 Reanalizar</button>
+      ${r.baseKcal > 0 ? `<button onclick="window.app.saveScanToHoy()" class="pressable flex-1 btn-emerald font-bold text-xs sm:text-sm py-3 rounded-xl">+ Guardar en Hoy (${kcal} cal)</button>` : ''}
+      ${state.scanMode !== 'barcode' ? `<button onclick="window.app.retryLastScan()" class="pressable px-4 py-3 rounded-xl card-soft text-main font-bold text-xs">🔄 Reanalizar</button>` : ''}
     </div>`;
   box.classList.remove('hidden');
 }
@@ -1263,9 +2038,16 @@ function scaleScanResult(mult) { renderScanResultBox(mult); }
 async function saveScanToHoy() {
   const r = state.pendingScanResult;
   if (!r) return;
-  const kcal = Math.round((r.baseKcal || 0) * (r.mult || 1));
-  const prot = Math.round((r.baseProt || 0) * (r.mult || 1));
-  await pickRecipeForMeal(r.producto || 'Platillo escaneado', 'Comida', kcal, prot);
+  const mult = r.mult || 1;
+  await pushMealLog({
+    momento: 'Comida',
+    alimento: r.producto || 'Escaneado',
+    kcal: Math.round((r.baseKcal || 0) * mult),
+    prot: Math.round((r.baseProt || 0) * mult),
+    carbs: Math.round((r.baseCarbs || 0) * mult),
+    fat: Math.round((r.baseFat || 0) * mult)
+  });
+  toast(`Guardado en Hoy (+${Math.round((r.baseKcal || 0) * mult)} cal) ✓`);
 }
 
 function renderScanHistory() {
@@ -1273,12 +2055,19 @@ function renderScanHistory() {
   if (!state.escaneos.length) { el.innerHTML = '<p class="text-xs text-muted text-center py-6">Aquí aparecerán tus productos escaneados.</p>'; return; }
   el.innerHTML = state.escaneos.map(s => {
     const dot = s.veredicto === 'VERDE' ? 'bg-emerald-500' : s.veredicto === 'ROJO' ? 'bg-rose-500' : 'bg-amber-500';
-    return `<div class="card p-4 flex items-start gap-3"><span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${dot}"></span><div class="flex-1 min-w-0"><div class="flex justify-between gap-2"><span class="text-sm font-bold text-main truncate">${s.producto}</span><span class="text-xs text-muted shrink-0">${s.fecha}</span></div><p class="text-xs text-muted mt-1 leading-snug">${s.resumen}</p></div></div>`;
+    return `<div class="card p-4 flex items-start gap-3"><span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${dot}"></span><div class="flex-1 min-w-0"><div class="flex justify-between gap-2"><span class="text-sm font-bold text-main truncate">${escapeHtml(s.producto)}</span><span class="text-xs text-muted shrink-0">${escapeHtml(s.fecha)}</span></div><p class="text-xs text-muted mt-1 leading-snug">${escapeHtml(s.resumen)}</p></div></div>`;
   }).join('');
 }
 
-// --- RECETARIO ---
+// =========================================================================
+// RECETARIO AMPLIADO (39 RECETAS + FILTROS PRÁCTICOS + ESCALADOR 1x/4x/5x)
+// =========================================================================
 function setRecipeCat(cat) { state.recipeCat = cat; renderRecipes(); }
+function toggleRecipeQuickFilter(qf) {
+  state.recipeQuickFilter = state.recipeQuickFilter === qf ? '' : qf;
+  renderRecipes();
+}
+
 function toggleMenuRecipe(id, ev) {
   if (ev) ev.stopPropagation();
   const idx = state.selectedMenuIds.indexOf(id);
@@ -1286,7 +2075,9 @@ function toggleMenuRecipe(id, ev) {
   else state.selectedMenuIds.push(id);
   localStorage.setItem('nutri_menu_ids', JSON.stringify(state.selectedMenuIds));
   renderRecipes();
-  if (state.activeRecipeDetail && state.activeRecipeDetail.id === id) openRecipeDetailByIdx(state.renderedRecipes.findIndex(x => x.id === id));
+  if (state.activeRecipeDetail && state.activeRecipeDetail.id === id) {
+    renderRecipeDetailModal();
+  }
 }
 
 function buildShoppingFromMenu() {
@@ -1306,15 +2097,41 @@ function buildShoppingFromMenu() {
 }
 
 function renderRecipes() {
-  const cats = ['Todo', 'Desayuno', 'Comida', 'Cena', 'Salsas'];
+  const cats = ['Todo', 'Desayuno', 'Comida', 'Cena', 'Snacks', 'Salsas'];
   document.getElementById('recipeFilters').innerHTML = cats.map(c => `
     <button onclick="window.app.setRecipeCat('${c}')" class="pressable px-4 py-2 rounded-full text-xs sm:text-sm font-bold shrink-0 ${state.recipeCat === c ? 'btn-primary' : 'card text-muted'}">${c}</button>
   `).join('');
+
+  const qFilters = [
+    { id: 'lowcal', label: '< 350 kcal' },
+    { id: 'hiprot', label: 'Alta proteína (30g+)' },
+    { id: 'batch', label: 'Batch 4-5 días' }
+  ];
+  const qfEl = document.getElementById('recipeQuickFilters');
+  if (qfEl) {
+    qfEl.innerHTML = qFilters.map(f => `
+      <button onclick="window.app.toggleRecipeQuickFilter('${f.id}')" class="pressable px-3 py-2 rounded-xl text-xs font-bold shrink-0 ${state.recipeQuickFilter === f.id ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'card-soft text-muted'}">${f.label}</button>
+    `).join('');
+  }
+
   document.getElementById('menuCountBadge').textContent = state.selectedMenuIds.length;
 
+  const q = (document.getElementById('recipeSearchInput')?.value || '').toLowerCase();
   const all = getAllRecipes();
-  const list = state.recipeCat === 'Todo' ? all : all.filter(r => r.cat === state.recipeCat);
+  const list = all.filter(r => {
+    if (state.recipeCat !== 'Todo' && r.cat !== state.recipeCat) return false;
+    if (state.recipeQuickFilter === 'lowcal' && (r.kcal > 350 || r.kcal === 0)) return false;
+    if (state.recipeQuickFilter === 'hiprot' && (r.prot || 0) < 30) return false;
+    if (state.recipeQuickFilter === 'batch' && !r.batchReady) return false;
+    if (q && !r.title.toLowerCase().includes(q) && !String(r.tag || '').toLowerCase().includes(q)) return false;
+    return true;
+  });
   state.renderedRecipes = list;
+
+  if (!list.length) {
+    document.getElementById('recipesList').innerHTML = '<div class="col-span-full text-center py-8 text-xs text-muted">No hay recetas que coincidan con esos filtros.</div>';
+    return;
+  }
 
   document.getElementById('recipesList').innerHTML = list.map((r, idx) => {
     const theme = CATEGORY_THEME[r.cat] || CATEGORY_THEME.Comida;
@@ -1322,17 +2139,19 @@ function renderRecipes() {
     return `
       <div onclick="window.app.openRecipeDetailByIdx(${idx})" class="card card-hover overflow-hidden cursor-pointer flex flex-col">
         <div class="relative h-40 w-full bg-gradient-to-br ${theme.grad} overflow-hidden">
-          ${r.img ? `<img src="${r.img}" alt="${r.title}" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
+          ${r.img ? `<img src="${r.img}" alt="${escapeHtml(r.title)}" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
           <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent"></div>
-          <div class="absolute top-3 left-3"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/60 backdrop-blur-md text-white">${r.days || r.tag}</span></div>
+          <div class="absolute top-3 left-3 flex gap-1.5">
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/60 backdrop-blur-md text-white">${escapeHtml(r.days || r.tag)}</span>
+          </div>
           <div class="absolute bottom-3 left-3 right-3">
             <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">${r.cat} · ${r.time}</span>
-            <h3 class="text-sm sm:text-base font-extrabold text-white leading-tight drop-shadow">${r.title}</h3>
+            <h3 class="text-sm sm:text-base font-extrabold text-white leading-tight drop-shadow">${escapeHtml(r.title)}</h3>
           </div>
         </div>
         <div class="p-3.5 flex-1 flex flex-col justify-between gap-3">
           <div class="flex items-center justify-between text-xs text-muted">
-            <span><strong class="text-main">${r.kcal}</strong> cal · <strong class="text-emerald-400">${r.prot}g</strong> prot</span>
+            <span><strong class="text-main">${r.kcal}</strong> cal · <strong class="text-emerald-400">${r.prot}g</strong> P</span>
             <span class="text-emerald-400 font-bold">Ver receta →</span>
           </div>
           <div class="flex gap-2">
@@ -1344,40 +2163,70 @@ function renderRecipes() {
   }).join('');
 }
 
+function formatScaledIngredient(item, mult) {
+  if (typeof item === 'string') return escapeHtml(item);
+  const raw = (Number(item.qty) || 0) * mult;
+  const niceQty = raw % 1 === 0 ? String(raw) : raw.toFixed(1).replace(/\.0$/, '');
+  return `<strong>${niceQty} ${escapeHtml(item.unit || '')}</strong> ${escapeHtml(item.name || '')}`;
+}
+
+function setRecipeDetailScale(mult) {
+  state.recipeDetailScale = mult;
+  renderRecipeDetailModal();
+}
+
 function openRecipeDetailByIdx(idx) {
   const r = state.renderedRecipes[idx];
   if (!r) return;
-  state.activeRecipeDetail = r;
+  state.activeRecipeDetail = { ...r, _idx: idx };
+  state.recipeDetailScale = 1;
+  renderRecipeDetailModal();
+  document.getElementById('recipeDetailModal').classList.remove('hidden');
+  pushNavState({ modal: 'recipe' });
+}
+
+function renderRecipeDetailModal() {
+  const r = state.activeRecipeDetail;
+  if (!r) return;
+  const mult = state.recipeDetailScale || 1;
   const inMenu = r.id && state.selectedMenuIds.includes(r.id);
 
   document.getElementById('recipeDetailBody').innerHTML = `
     <div class="relative h-48 -mx-4 -mt-4 sm:-mx-6 sm:-mt-6 mb-4 overflow-hidden rounded-t-[26px] bg-slate-900">
-      ${r.img ? `<img src="${r.img}" alt="${r.title}" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
+      ${r.img ? `<img src="${r.img}" alt="${escapeHtml(r.title)}" class="w-full h-full object-cover" onerror="this.style.display='none'" />` : ''}
       <div class="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent"></div>
       <button onclick="window.app.closeRecipeDetail()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md text-white font-bold text-sm">✕</button>
       <div class="absolute bottom-4 left-4 right-4">
-        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-white">${r.days || r.cat}</span>
-        <h2 class="text-lg sm:text-xl font-extrabold text-white mt-1 leading-tight">${r.title}</h2>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500 text-white">${escapeHtml(r.days || r.cat)}</span>
+        <h2 class="text-lg sm:text-xl font-extrabold text-white mt-1 leading-tight">${escapeHtml(r.title)}</h2>
       </div>
     </div>
-    <div class="grid grid-cols-3 gap-2 text-center mb-4">
-      <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Porción</span><strong class="text-sm text-main">${r.kcal} cal</strong></div>
-      <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Proteína</span><strong class="text-sm text-emerald-400">${r.prot} g</strong></div>
-      <div class="card-soft p-2.5"><span class="text-[11px] text-muted block">Fibra</span><strong class="text-sm text-amber-400">${r.fibra || 0} g</strong></div>
+    <div class="grid grid-cols-4 gap-1.5 text-center mb-3">
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">1 Porción</span><strong class="text-xs sm:text-sm text-main">${r.kcal} cal</strong></div>
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">Prot</span><strong class="text-xs sm:text-sm text-emerald-400">${r.prot}g</strong></div>
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">Carbs</span><strong class="text-xs sm:text-sm text-amber-400">${r.carbs || 0}g</strong></div>
+      <div class="card-soft p-2"><span class="text-[10px] text-muted block">Grasa</span><strong class="text-xs sm:text-sm text-sky-400">${r.fat || 0}g</strong></div>
     </div>
-    <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-1.5 text-xs mb-4">
-      <div><strong class="text-emerald-400">Porción diaria:</strong> <span class="text-main">${r.perDay || '1 porción individual'}</span></div>
-      <div><strong class="text-sky-400">Conservación:</strong> <span class="text-main">${r.storage || 'Mantener en recipiente hermético en refrigeración.'}</span></div>
+    <div class="flex items-center justify-between gap-2 card-soft p-2 mb-3">
+      <span class="text-xs font-bold text-muted pl-1">Escalar ingredientes:</span>
+      <div class="flex gap-1">
+        ${[1, 2, 4, 5].map(m => `
+          <button type="button" onclick="window.app.setRecipeDetailScale(${m})" class="pressable px-2.5 py-1 rounded-lg text-xs font-bold ${mult === m ? 'btn-primary' : 'card text-muted'}">${m === 1 ? '1 día' : m + ' días'}</button>
+        `).join('')}
+      </div>
+    </div>
+    <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-1 text-xs mb-4">
+      <div><strong class="text-emerald-400">Porción diaria:</strong> <span class="text-main">${escapeHtml(r.perDay || '1 porción individual')}</span></div>
+      <div><strong class="text-sky-400">Conservación:</strong> <span class="text-main">${escapeHtml(r.storage || 'Mantener en recipiente hermético en refrigeración.')}</span></div>
     </div>
     <div class="space-y-4 text-sm">
-      <div><h4 class="font-bold text-main mb-1.5">Ingredientes:</h4><ul class="list-disc pl-5 text-muted space-y-1 text-xs sm:text-sm">${(r.ing || []).map(x => `<li>${x}</li>`).join('')}</ul></div>
-      <div><h4 class="font-bold text-main mb-1.5">Preparación:</h4><ol class="list-decimal pl-5 text-main space-y-1.5 text-xs sm:text-sm">${(r.steps || []).map(x => `<li>${x}</li>`).join('')}</ol></div>
+      <div><h4 class="font-bold text-main mb-1.5">Ingredientes (${mult === 1 ? '1 porción' : mult + ' porciones / días'}):</h4><ul class="list-disc pl-5 text-muted space-y-1 text-xs sm:text-sm">${(r.ing || []).map(x => `<li>${formatScaledIngredient(x, mult)}</li>`).join('')}</ul></div>
+      <div><h4 class="font-bold text-main mb-1.5">Preparación:</h4><ol class="list-decimal pl-5 text-main space-y-1.5 text-xs sm:text-sm">${(r.steps || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ol></div>
     </div>
     <div class="grid grid-cols-2 gap-2.5 pt-5 mt-4 border-t border-[var(--border)]">
-      ${r.kcal ? `<button onclick="window.app.quickLogRecipeByIdx(${idx}, event); window.app.closeRecipeDetail();" class="pressable py-3 rounded-2xl btn-primary text-xs sm:text-sm font-bold">+ Comí hoy (${r.kcal} cal)</button>` : ''}
+      ${r.kcal ? `<button onclick="window.app.quickLogRecipeByIdx(${r._idx}, event); window.app.closeRecipeDetail();" class="pressable py-3 rounded-2xl btn-primary text-xs sm:text-sm font-bold">+ Comí hoy (${r.kcal} cal)</button>` : ''}
       ${r.id ? `<button onclick="window.app.toggleMenuRecipe('${r.id}', event)" class="pressable py-3 rounded-2xl text-xs sm:text-sm font-bold ${inMenu ? 'btn-emerald' : 'card-soft text-main'}">${inMenu ? '✓ En mi Súper' : '+ Agregar al Súper'}</button>` : ''}
     </div>`;
-  document.getElementById('recipeDetailModal').classList.remove('hidden'); pushNavState({ modal: 'recipe' });
 }
 
 function closeRecipeDetail() { document.getElementById('recipeDetailModal').classList.add('hidden'); state.activeRecipeDetail = null; }
@@ -1386,8 +2235,9 @@ async function quickLogRecipeByIdx(idx, ev) {
   if (ev) ev.stopPropagation();
   const r = state.renderedRecipes[idx];
   if (!r) return;
-  await pushMealLog({ momento: r.cat === 'Salsas' ? 'Comida' : r.cat, alimento: r.title, kcal: Number(r.kcal) || 0, prot: Number(r.prot) || 0 });
-  toast(`Agregado (+${r.kcal} cal) ✓`);
+  const momento = r.cat === 'Salsas' ? 'Comida' : (r.cat === 'Snacks' ? 'Colación' : r.cat);
+  await pushMealLog({ momento, alimento: r.title, kcal: Number(r.kcal) || 0, prot: Number(r.prot) || 0, carbs: Number(r.carbs) || 0, fat: Number(r.fat) || 0 });
+  toast(`Agregado a ${momento} (+${r.kcal} cal) ✓`);
 }
 
 function openChefModal() { document.getElementById('chefResult').classList.add('hidden'); document.getElementById('chefModal').classList.remove('hidden'); pushNavState({ modal: 'chef' }); }
@@ -1410,8 +2260,8 @@ async function generateAiRecipe() {
     const r = state.pendingAiRecipe;
     document.getElementById('chefResult').innerHTML = `
       <div class="card-soft p-4 space-y-2.5 text-sm">
-        <div class="flex justify-between items-center"><strong class="text-main">${r.title}</strong><span class="text-emerald-400 font-bold">${r.kcal} cal</span></div>
-        <ul class="list-disc pl-5 text-xs text-muted space-y-1">${r.ing.map(x => `<li>${x}</li>`).join('')}</ul>
+        <div class="flex justify-between items-center"><strong class="text-main">${escapeHtml(r.title)}</strong><span class="text-emerald-400 font-bold">${r.kcal} cal</span></div>
+        <ul class="list-disc pl-5 text-xs text-muted space-y-1">${(r.ing || []).map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
         <button onclick="window.app.savePendingAiRecipe()" class="pressable w-full btn-emerald font-bold py-3 rounded-xl text-sm">Guardar en mi Recetario</button>
       </div>`;
     document.getElementById('chefResult').classList.remove('hidden');
@@ -1428,18 +2278,23 @@ async function savePendingAiRecipe() {
   try { await postGas({ action: 'saveCustomRecipe', userId: state.currentUserId, recipe: r }); } catch {}
 }
 
-// --- SEMÁFORO ---
+// --- RESCATE, SEMÁFORO, SÚPER, PESO, LABS, REPORTE MÉDICO ---
+function openRescueModal(initialTab) { state.rescueTab = initialTab || 'hambre'; renderRescueContent(); document.getElementById('rescueModal').classList.remove('hidden'); pushNavState({ modal: 'rescue' }); }
+function closeRescueModal() { document.getElementById('rescueModal').classList.add('hidden'); }
+function setRescueTab(tab) { state.rescueTab = tab; renderRescueContent(); }
+
+function renderRescueContent() {
+  const tabs = [{ id: 'hambre', label: 'Antojo / Hambre' }, { id: 'inflamacion', label: 'Pesadez' }, { id: 'estrenimiento', label: 'Fibra' }];
+  document.getElementById('rescueTabs').innerHTML = tabs.map(t => `<button onclick="window.app.setRescueTab('${t.id}')" class="pressable flex-1 py-2 px-2 rounded-xl text-xs font-bold ${state.rescueTab === t.id ? 'btn-primary' : 'card-soft text-muted'}">${t.label}</button>`).join('');
+  const g = RESCUE_GUIDES[state.rescueTab];
+  document.getElementById('rescueBody').innerHTML = `<div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs leading-relaxed text-main"><strong>Consejo rápido:</strong> ${g.tip}</div><div class="space-y-2.5">${g.items.map(i => `<div class="card-soft p-3.5"><div class="text-sm font-bold text-main">${i.name}</div><div class="text-xs text-muted mt-0.5">${i.desc}</div></div>`).join('')}</div>`;
+}
+
 function setSemaforoCat(cat) { state.semaforoCat = cat; renderSemaforo(); }
 function renderSemaforo() {
-  const tabs = [
-    { id: 'ROJO', label: 'Evitar', active: 'bg-rose-500 text-white' },
-    { id: 'AMARILLO', label: 'Con medida', active: 'bg-amber-500 text-white' },
-    { id: 'VERDE', label: 'Recomendados', active: 'bg-emerald-500 text-white' }
-  ];
-  document.getElementById('semaforoTabs').innerHTML = tabs.map(t => `
-    <button onclick="window.app.setSemaforoCat('${t.id}')" class="pressable py-2.5 rounded-2xl text-xs sm:text-sm font-bold ${state.semaforoCat === t.id ? t.active : 'card text-muted'}">${t.label}</button>
-  `).join('');
-  const q = (document.getElementById('semaforoSearch').value || '').toLowerCase();
+  const tabs = [{ id: 'ROJO', label: 'Evitar', active: 'bg-rose-500 text-white' }, { id: 'AMARILLO', label: 'Con medida', active: 'bg-amber-500 text-white' }, { id: 'VERDE', label: 'Recomendados', active: 'bg-emerald-500 text-white' }];
+  document.getElementById('semaforoTabs').innerHTML = tabs.map(t => `<button onclick="window.app.setSemaforoCat('${t.id}')" class="pressable py-2.5 rounded-2xl text-xs sm:text-sm font-bold ${state.semaforoCat === t.id ? t.active : 'card text-muted'}">${t.label}</button>`).join('');
+  const q = (document.getElementById('semaforoSearch')?.value || '').toLowerCase();
   const filtered = SEMAFORO.filter(i => q ? i.name.toLowerCase().includes(q) || i.desc.toLowerCase().includes(q) : i.cat === state.semaforoCat);
   document.getElementById('semaforoList').innerHTML = filtered.map(i => {
     const dot = i.cat === 'VERDE' ? 'bg-emerald-500' : i.cat === 'ROJO' ? 'bg-rose-500' : 'bg-amber-500';
@@ -1447,20 +2302,13 @@ function renderSemaforo() {
   }).join('');
 }
 
-// --- SÚPER ---
 function saveShoppingLocal() {
   localStorage.setItem('nutri_shopping_v8', JSON.stringify(state.shoppingItems));
   localStorage.setItem('nutri_super_budget', String(state.superBudget));
   if (!state.gasUrl || !state.currentUserId) return;
   clearTimeout(state.shopSyncTimer);
   state.shopSyncTimer = setTimeout(async () => {
-    try {
-      await postGas({
-        action: 'saveShoppingState',
-        userId: state.currentUserId,
-        data: { budget: state.superBudget, items: state.shoppingItems }
-      });
-    } catch {}
+    try { await postGas({ action: 'saveShoppingState', userId: state.currentUserId, data: { budget: state.superBudget, items: state.shoppingItems } }); } catch {}
   }, 700);
 }
 function updateBudget(val) { state.superBudget = Math.max(0, Number(val) || 0); saveShoppingLocal(); renderShoppingSummaryOnly(); }
@@ -1482,25 +2330,11 @@ function renderShoppingSummaryOnly() {
   document.getElementById('budgetInput').value = state.superBudget;
   document.getElementById('totalEstDisplay').textContent = `$${totalEst.toLocaleString('es-MX')}`;
   document.getElementById('inCartDisplay').textContent = `$${inCart.toLocaleString('es-MX')}`;
-
   const bar = document.getElementById('budgetBar'), badge = document.getElementById('viabilityBadge'), tip = document.getElementById('viabilityTip');
   bar.style.width = Math.min(100, (totalEst / budget) * 100) + '%';
-  if (totalEst <= budget * 0.88) {
-    bar.className = 'h-full bg-emerald-500 transition-all duration-500';
-    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400';
-    badge.textContent = `Viable (Sobran $${diff.toLocaleString('es-MX')})`;
-    tip.textContent = 'Tu lista entra cómoda en el presupuesto semanal.';
-  } else if (totalEst <= budget) {
-    bar.className = 'h-full bg-amber-500 transition-all duration-500';
-    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400';
-    badge.textContent = `Justo (Quedan $${diff.toLocaleString('es-MX')})`;
-    tip.textContent = 'Cerca del tope. Comprar fruta y verdura en mercado ahorra ~25%.';
-  } else {
-    bar.className = 'h-full bg-rose-500 transition-all duration-500';
-    badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400';
-    badge.textContent = `Excede por $${Math.abs(diff).toLocaleString('es-MX')}`;
-    tip.textContent = 'Tip ahorro: cambia pescado o frutos rojos por pollo, huevo, lentejas y papaya.';
-  }
+  if (totalEst <= budget * 0.88) { bar.className = 'h-full bg-emerald-500 transition-all duration-500'; badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400'; badge.textContent = `Viable (+$${diff.toLocaleString('es-MX')})`; tip.textContent = 'Tu lista entra cómoda en el presupuesto.'; }
+  else if (totalEst <= budget) { bar.className = 'h-full bg-amber-500 transition-all duration-500'; badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400'; badge.textContent = `Justo ($${diff.toLocaleString('es-MX')})`; tip.textContent = 'Cerca del tope. Comprar fruta y verdura en mercado ahorra ~25%.'; }
+  else { bar.className = 'h-full bg-rose-500 transition-all duration-500'; badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400'; badge.textContent = `Excede $${Math.abs(diff).toLocaleString('es-MX')}`; tip.textContent = 'Tip: cambia pescado o frutos rojos por pollo, huevo, lentejas y papaya.'; }
 }
 
 function renderShopping() {
@@ -1509,8 +2343,8 @@ function renderShopping() {
     <div class="card p-3 flex items-center gap-2.5">
       <button onclick="window.app.toggleShop(${idx})" class="pressable w-7 h-7 rounded-lg flex items-center justify-center text-xs shrink-0 ${item.checked ? 'bg-emerald-500 text-white font-bold' : 'border-2 border-slate-500/35'}">${item.checked ? '✓' : ''}</button>
       <div class="flex-1 min-w-0 cursor-pointer" onclick="window.app.toggleShop(${idx})">
-        <div class="text-sm font-semibold truncate ${item.checked ? 'line-through text-muted' : 'text-main'}">${item.name}</div>
-        <div class="text-xs text-muted">${item.cat || 'Básico'}</div>
+        <div class="text-sm font-semibold truncate ${item.checked ? 'line-through text-muted' : 'text-main'}">${escapeHtml(item.name)}</div>
+        <div class="text-xs text-muted">${escapeHtml(item.cat || 'Básico')}</div>
       </div>
       <div class="flex items-center card-soft px-2 py-1 shrink-0">
         <span class="text-xs text-muted mr-1">$</span>
@@ -1528,7 +2362,6 @@ async function saveShoppingLog() {
   } catch { toast('En cola offline · se subirá al reconectar'); }
 }
 
-// --- PROGRESO + GRÁFICAS (PESO Y CINTURA) + LABS ---
 function setActiveChart(type) {
   state.activeChart = type;
   ['peso', 'cintura'].forEach(t => {
@@ -1558,11 +2391,8 @@ function renderProgress() {
 
   document.getElementById('weightHistory').innerHTML = state.progreso.map((p, idx) => `
     <div class="card p-4 flex justify-between items-center gap-2">
-      <div class="min-w-0"><div class="text-sm font-bold text-main tabular-nums">${p.peso} kg ${p.cintura ? `<span class="text-xs font-normal text-muted">· Cintura ${p.cintura} cm</span>` : ''}</div>${p.notas ? `<div class="text-xs text-muted mt-0.5 truncate">${p.notas}</div>` : ''}</div>
-      <div class="flex items-center gap-2 shrink-0">
-        <span class="text-xs text-muted tabular-nums">${p.fecha}</span>
-        <button onclick="window.app.deleteWeight(${idx})" class="pressable w-7 h-7 rounded-lg card-soft text-muted hover:text-rose-400 flex items-center justify-center text-xs" title="Borrar">✕</button>
-      </div>
+      <div class="min-w-0"><div class="text-sm font-bold text-main tabular-nums">${p.peso} kg ${p.cintura ? `<span class="text-xs font-normal text-muted">· Cintura ${p.cintura} cm</span>` : ''}</div>${p.notas ? `<div class="text-xs text-muted mt-0.5 truncate">${escapeHtml(p.notas)}</div>` : ''}</div>
+      <div class="flex items-center gap-2 shrink-0"><span class="text-xs text-muted tabular-nums">${p.fecha}</span><button onclick="window.app.deleteWeight(${idx})" class="pressable w-7 h-7 rounded-lg card-soft text-muted hover:text-rose-400 flex items-center justify-center text-xs">✕</button></div>
     </div>`).join('');
   renderCharts();
 }
@@ -1577,10 +2407,8 @@ async function saveWeight() {
   localStorage.setItem(uKey('progreso'), JSON.stringify(state.progreso));
   renderProgress();
   document.getElementById('inputPeso').value = ''; document.getElementById('inputCintura').value = ''; document.getElementById('inputNotas').value = '';
-  try {
-    await postGas({ action: 'saveProgress', userId: state.currentUserId, data: entry });
-    toast('Pesaje guardado ✓');
-  } catch { toast('Guardado en cola offline'); }
+  try { await postGas({ action: 'saveProgress', userId: state.currentUserId, data: entry }); toast('Pesaje guardado ✓'); }
+  catch { toast('Guardado en cola offline'); }
 }
 
 async function deleteWeight(idx) {
@@ -1589,10 +2417,8 @@ async function deleteWeight(idx) {
   state.progreso.splice(idx, 1);
   localStorage.setItem(uKey('progreso'), JSON.stringify(state.progreso));
   renderProgress();
-  try {
-    await postGas({ action: 'deleteProgress', userId: state.currentUserId, data: removed });
-    toast('Pesaje eliminado ✓');
-  } catch { toast('Eliminado (en cola offline)'); }
+  try { await postGas({ action: 'deleteProgress', userId: state.currentUserId, data: removed }); toast('Pesaje eliminado ✓'); }
+  catch { toast('Eliminado (en cola offline)'); }
 }
 
 function labStatusBadge(key, val) {
@@ -1611,10 +2437,7 @@ function renderLabs() {
     <div class="card p-4 space-y-3">
       <div class="flex justify-between items-center border-b border-[var(--border)] pb-2">
         <span class="text-xs font-bold text-emerald-400">Estudio Clínico</span>
-        <div class="flex items-center gap-2">
-          <span class="text-xs text-muted tabular-nums">${l.fecha}</span>
-          <button onclick="window.app.deleteLab(${idx})" class="pressable w-6 h-6 rounded-lg card-soft text-muted hover:text-rose-400 flex items-center justify-center text-xs" title="Borrar">✕</button>
-        </div>
+        <div class="flex items-center gap-2"><span class="text-xs text-muted tabular-nums">${l.fecha}</span><button onclick="window.app.deleteLab(${idx})" class="pressable w-6 h-6 rounded-lg card-soft text-muted hover:text-rose-400 flex items-center justify-center text-xs">✕</button></div>
       </div>
       <div class="grid grid-cols-2 gap-2.5 text-xs">
         ${['glucosa', 'trigliceridos', 'colesterol', 'alt', 'ast', 'hba1c'].map(k => l[k] !== null && l[k] !== '' ? `<div class="card-soft p-2.5 flex justify-between items-center"><div><span class="text-muted block text-[11px]">${LAB_REFS[k].label}</span><strong class="text-main text-sm tabular-nums">${l[k]}</strong></div><div class="text-[11px]">${labStatusBadge(k, l[k])}</div></div>` : '').join('')}
@@ -1638,10 +2461,9 @@ async function saveLab() {
   localStorage.setItem(uKey('labs'), JSON.stringify(state.labs));
   renderLabs();
   ['labGlucosa', 'labTrig', 'labCol', 'labAlt', 'labAst', 'labHba1c', 'labNotas'].forEach(id => { document.getElementById(id).value = ''; });
-  try {
-    await postGas({ action: 'saveLab', userId: state.currentUserId, data: entry });
-    toast('Estudios guardados ✓');
-  } catch { toast('Guardado en cola offline'); }
+  document.getElementById('labAiExplainBox')?.classList.add('hidden');
+  try { await postGas({ action: 'saveLab', userId: state.currentUserId, data: entry }); toast('Estudios guardados ✓'); }
+  catch { toast('Guardado en cola offline'); }
 }
 
 async function deleteLab(idx) {
@@ -1650,13 +2472,39 @@ async function deleteLab(idx) {
   state.labs.splice(idx, 1);
   localStorage.setItem(uKey('labs'), JSON.stringify(state.labs));
   renderLabs();
-  try {
-    await postGas({ action: 'deleteLab', userId: state.currentUserId, data: removed });
-    toast('Estudio eliminado ✓');
-  } catch { toast('Eliminado (en cola offline)'); }
+  try { await postGas({ action: 'deleteLab', userId: state.currentUserId, data: removed }); toast('Estudio eliminado ✓'); }
+  catch { toast('Eliminado (en cola offline)'); }
 }
 
-// --- AJUSTES ---
+function printDoctorReport() {
+  const u = getCurrentUser();
+  const today = new Date().toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' });
+  const latestWeight = state.progreso.length ? state.progreso[0].peso : u.startWeight;
+  const diffWeight = (latestWeight - u.startWeight).toFixed(1);
+  const hist = state.diarioHist.slice(-14);
+  const avgWater = hist.length ? (hist.reduce((a, d) => a + (d.agua || 0), 0) / hist.length / 1000).toFixed(2) + ' L' : 'Sin datos';
+  const weightRows = state.progreso.slice(0, 12).map(p => `<tr><td>${p.fecha}</td><td><strong>${p.peso} kg</strong></td><td>${p.cintura ? p.cintura + ' cm' : '—'}</td><td>${escapeHtml(p.notas || '—')}</td></tr>`).join('') || '<tr><td colspan="4">Sin registros aún.</td></tr>';
+  const labRows = state.labs.slice(0, 5).map(l => `<tr><td>${l.fecha}</td><td>${l.glucosa ?? '—'}</td><td>${l.trigliceridos ?? '—'}</td><td>${l.colesterol ?? '—'}</td><td>${l.alt ?? '—'}</td><td>${l.ast ?? '—'}</td><td>${l.hba1c ?? '—'}</td></tr>`).join('') || '<tr><td colspan="7">Sin estudios registrados.</td></tr>';
+
+  document.getElementById('doctorPrintView').innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid #0F172A; padding-bottom:10px; margin-bottom:16px;">
+      <div><div style="font-size:11px; text-transform:uppercase; letter-spacing:1.5px; color:#059669; font-weight:700;">NutriPlan Pro · Resumen Clínico</div><h1 style="margin:4px 0 0 0; font-size:22px;">Reporte para Consulta Médica</h1></div>
+      <div style="text-align:right; font-size:12px; color:#475569;"><div><strong>Paciente:</strong> ${escapeHtml(u.name)}</div><div><strong>Fecha:</strong> ${today}</div></div>
+    </div>
+    <div class="print-card" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px;">
+      <div><div style="font-size:10px; color:#64748B;">PESO ACTUAL</div><div style="font-size:18px; font-weight:700;">${latestWeight} kg</div></div>
+      <div><div style="font-size:10px; color:#64748B;">CAMBIO</div><div style="font-size:18px; font-weight:700;">${diffWeight > 0 ? '+' : ''}${diffWeight} kg</div></div>
+      <div><div style="font-size:10px; color:#64748B;">AGUA PROM.</div><div style="font-size:18px; font-weight:700;">${avgWater}</div></div>
+      <div><div style="font-size:10px; color:#64748B;">META CALORÍAS</div><div style="font-size:18px; font-weight:700;">${u.kcalGoal} kcal</div></div>
+    </div>
+    <div class="print-card"><h2 style="margin:0 0 6px 0; font-size:14px;">Historial de Peso y Cintura</h2><table class="print-table"><thead><tr><th>Fecha</th><th>Peso</th><th>Cintura</th><th>Notas</th></tr></thead><tbody>${weightRows}</tbody></table></div>
+    <div class="print-card"><h2 style="margin:0 0 6px 0; font-size:14px;">Estudios de Laboratorio</h2><table class="print-table"><thead><tr><th>Fecha</th><th>Glucosa</th><th>Triglicéridos</th><th>Colesterol</th><th>ALT</th><th>AST</th><th>HbA1c %</th></tr></thead><tbody>${labRows}</tbody></table></div>`;
+  window.print();
+}
+
+// =========================================================================
+// AJUSTES, TELEGRAM INTELIGENTE Y EXPORTACIÓN DE RECORDATORIOS (.ICS)
+// =========================================================================
 function openSettings() {
   const u = getCurrentUser();
   document.getElementById('profName').value = u.name;
@@ -1665,11 +2513,15 @@ function openSettings() {
   document.getElementById('profWater').value = u.waterGoal;
   document.getElementById('profGoalWeight').value = u.goalWeight;
   document.getElementById('profTheme').value = u.theme || 'dark';
+  document.getElementById('profTelegramChatId').value = u.telegramChatId || '';
   const fs = u.fontSize || 'compact';
   document.getElementById('profFont').value = fs;
   renderFontScaleButtons(fs);
+  const pill = document.getElementById('simpleModeToggle');
+  if (pill) pill.classList.toggle('on', Boolean(u.simpleMode));
   document.getElementById('gasUrlInput').value = state.gasUrl;
-  document.getElementById('settingsModal').classList.remove('hidden'); pushNavState({ modal: 'settings' });
+  document.getElementById('settingsModal').classList.remove('hidden');
+  pushNavState({ modal: 'settings' });
 }
 function closeSettings() { document.getElementById('settingsModal').classList.add('hidden'); }
 
@@ -1685,12 +2537,13 @@ async function saveSettings() {
   u.goalWeight = Number(document.getElementById('profGoalWeight').value) || u.goalWeight;
   u.theme = document.getElementById('profTheme').value;
   u.fontSize = document.getElementById('profFont').value || 'compact';
+  u.telegramChatId = document.getElementById('profTelegramChatId').value.trim();
 
   state.gasUrl = document.getElementById('gasUrlInput').value.trim() || DEFAULT_GAS_URL;
   localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
   localStorage.setItem('nutri_gas_url', state.gasUrl);
 
-  applyAppearance(u.theme, u.fontSize);
+  applyAppearance(u.theme, u.fontSize, u.simpleMode);
   document.getElementById('activeUserBadge').textContent = u.name;
   document.getElementById('sidebarUserName').textContent = u.name;
   const av = document.getElementById('mobileAvatarBtn');
@@ -1699,10 +2552,61 @@ async function saveSettings() {
   closeSettings();
   renderHoy(); renderMeals(); renderProgress();
 
+  try { await postGas({ action: 'updateUser', userId: u.id, data: u }); toast('Ajustes guardados ✓'); }
+  catch { toast('Guardado en cola offline'); }
+}
+
+async function testTelegramAlert() {
+  const chatId = document.getElementById('profTelegramChatId')?.value.trim();
+  if (!chatId) return toast('Pega primero tu Telegram Chat ID');
+  const u = getCurrentUser();
+  toast('Enviando mensaje de prueba...');
   try {
-    await postGas({ action: 'updateUser', userId: u.id, data: u });
-    toast('Perfil actualizado ✓');
-  } catch { toast('Perfil guardado en cola offline'); }
+    const res = await fetch(state.gasUrl, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'testTelegram', userId: u.id, chatId, userName: u.name })
+    });
+    const data = await res.json();
+    if (data.status === 'ok') toast('¡Mensaje enviado a tu Telegram! ✓');
+    else toast(data.message || 'Error con Telegram');
+  } catch { toast('Error conectando con Apps Script'); }
+}
+
+function downloadRemindersICS() {
+  const u = getCurrentUser();
+  const baseDate = getLocalDateStr(0).replace(/-/g, '');
+  const events = [
+    { uid: 'np-am', time: '090000', title: '💧 NutriPlan: Desayuno y 1er vaso de agua', desc: 'Anota tu desayuno y arranca tu meta diaria de agua.' },
+    { uid: 'np-mid', time: '140000', title: '🍽️ NutriPlan: Anotar comida y tomar agua', desc: 'Registra tu comida en 5 segundos.' },
+    { uid: 'np-pm', time: '170000', title: '💧 NutriPlan: Check de hidratación', desc: 'Suma 1 o 2 vasos de agua para acercarte a tu meta.' },
+    { uid: 'np-eve', time: '193000', title: '🌙 NutriPlan: ¿Qué ceno hoy? (Cierre)', desc: 'Revisa tus calorías restantes y cierra tu día.' }
+  ];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//NutriPlan Pro//ES'];
+  events.forEach(ev => {
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${ev.uid}-${u.id}@nutriplan.local`,
+      `DTSTAMP:${baseDate}T080000`,
+      `DTSTART:${baseDate}T${ev.time}`,
+      'DURATION:PT10M',
+      'RRULE:FREQ=DAILY',
+      `SUMMARY:${ev.title}`,
+      `DESCRIPTION:${ev.desc}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:PT0M', `DESCRIPTION:${ev.title}`, 'END:VALARM',
+      'END:VEVENT'
+    );
+  });
+  lines.push('END:VCALENDAR');
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `NutriPlan-Recordatorios-${u.id}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  toast('Archivo .ics descargado · ábrelo para añadir a tu Calendario ✓');
 }
 
 // --- SINCRONIZACIÓN ULTRA-RÁPIDA ---
@@ -1721,7 +2625,6 @@ async function syncFromServer(force) {
     let data = null;
     const uid = state.currentUserId;
 
-    // Aprovechar el prefetch que ya inició mientras escribías tu PIN
     if (!force && state.prefetchMap[uid]) {
       data = await state.prefetchMap[uid];
       delete state.prefetchMap[uid];
@@ -1734,7 +2637,6 @@ async function syncFromServer(force) {
       data = await res.json();
     }
 
-    // Si durante la descarga el usuario tocó agua o hábitos, no sobrescribir
     if (!force && (state.hoyDirty || state.pendingWrites > 0)) return;
 
     if (data && data.status === 'ok') {
@@ -1742,30 +2644,23 @@ async function syncFromServer(force) {
         state.syncVersion = String(data.version);
         localStorage.setItem(uKey('sync_ver'), state.syncVersion);
       }
-      if (data.unchanged) {
-        updateSyncBadge();
-        return;
-      }
+      if (data.unchanged) { updateSyncBadge(); return; }
 
       if (data.users && data.users.length) {
         const prefs = {};
-        state.users.forEach(u => { prefs[u.id] = { theme: u.theme, fontSize: u.fontSize }; });
-        state.users = data.users.map(u => ({ ...u, ...(prefs[u.id] || { theme: 'dark', fontSize: 'compact' }) }));
+        state.users.forEach(u => { prefs[u.id] = { theme: u.theme, fontSize: u.fontSize, simpleMode: u.simpleMode }; });
+        state.users = data.users.map(u => ({ ...u, ...(prefs[u.id] || { theme: 'dark', fontSize: 'compact', simpleMode: false }) }));
         localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
       }
       if (data.diarioHist) state.diarioHist = data.diarioHist;
-      if (data.hoy && !state.diarioHist.some(d => d.fecha === data.hoy.fecha)) {
-        state.diarioHist.push(data.hoy);
-      }
+      if (data.hoy && !state.diarioHist.some(d => d.fecha === data.hoy.fecha)) state.diarioHist.push(data.hoy);
       state.hoy = getHoyForDate(state.selectedDate);
 
-      if (Array.isArray(data.mealsHist)) {
-        state.mealsHist = data.mealsHist;
-      } else if (Array.isArray(data.mealsToday)) {
-        state.mealsHist = data.mealsToday;
-      }
+      if (Array.isArray(data.mealsHist)) state.mealsHist = data.mealsHist;
+      else if (Array.isArray(data.mealsToday)) state.mealsHist = data.mealsToday;
       state.mealsToday = getMealsForDate(state.selectedDate);
 
+      if (Array.isArray(data.combos) && data.combos.length) state.combos = data.combos;
       state.progreso = data.progreso || [];
       state.escaneos = data.escaneos || [];
       if (data.customRecipes) state.customRecipes = data.customRecipes;
@@ -1780,6 +2675,7 @@ async function syncFromServer(force) {
       localStorage.setItem(uKey('hoy'), JSON.stringify(getHoyForDate(getLocalDateStr(0))));
       localStorage.setItem(uKey('diario_hist'), JSON.stringify(state.diarioHist));
       persistMealsLocal();
+      localStorage.setItem(uKey('combos'), JSON.stringify(state.combos));
       localStorage.setItem(uKey('progreso'), JSON.stringify(state.progreso));
       localStorage.setItem(uKey('escaneos'), JSON.stringify(state.escaneos));
       localStorage.setItem('nutri_custom_recipes', JSON.stringify(state.customRecipes));
@@ -1815,11 +2711,8 @@ async function autoSyncSafe() {
   const tag = document.activeElement ? document.activeElement.tagName : '';
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   isSyncing = true;
-  try {
-    await syncFromServer(false);
-  } finally {
-    isSyncing = false;
-  }
+  try { await syncFromServer(false); }
+  finally { isSyncing = false; }
 }
 
 window.addEventListener('focus', autoSyncSafe);
@@ -1828,23 +2721,30 @@ setInterval(autoSyncSafe, 25000);
 
 window.app = {
   selectLoginUser, backToUsers, pressPin, backspacePin, logoutUser,
-  toggleQuickTheme, previewFontSize, switchTab, switchSubTab, openRescueModal, closeRescueModal, setRescueTab,
-  printDoctorReport, addWater, toggleHabit,
-  openMealSheet, closeMealSheet, switchMealModalTab, renderMealRecipePicker, pickRecipeForMeal,
-  quickSaveMealWithAI, toggleManualMealFields, addMealManual, quickLogRecipeByIdx, removeMealLocal,
-  openRecipeDetailByIdx, closeRecipeDetail,
-  generateWeeklyReport, setScanMode, handleImageSelected, retryLastScan, setRecipeCat,
-  toggleMenuRecipe, buildShoppingFromMenu, openChefModal, closeChefModal,
-  generateAiRecipe, savePendingAiRecipe, setSemaforoCat, renderSemaforo,
-  updateBudget, updateItemPrice, toggleShop, removeShopItem, addCustomShopItem,
-  resetShopping, saveShoppingLog, setActiveChart, saveWeight, saveLab,
-  openSettings, closeSettings, saveSettings, manualSync,
-  changeSelectedDate, jumpToToday, scaleAiMeal, confirmAiMeal,
-  openEditMealModal, closeEditMealModal, scaleEditMeal, saveEditedMeal,
-  scaleScanResult, saveScanToHoy, deleteWeight, deleteLab
+  toggleQuickTheme, toggleSimpleModePreview, previewFontSize, switchTab, switchSubTab,
+  openRescueModal, closeRescueModal, setRescueTab, printDoctorReport,
+  addWater, toggleHabit, selectDateDirect, changeSelectedDate, jumpToToday, copyYesterdayMeals,
+  openMealSheet, closeMealSheet, switchMealModalTab, toggleManualMealFields, addMealManual,
+  setFoodSearchCat, renderFoodSearchList, selectFoodForPortion, setPortionMode, stepPortionQty, setPortionDirect, closeFoodPortionPicker, confirmSelectedFood,
+  toggleVoiceDictation, parseMealWithExactDB, stepVoiceItemQty, removeVoiceItem, confirmParsedVoiceMeal,
+  toggleNewComboForm, createCustomCombo, deleteCombo, logComboByIdx,
+  renderMealRecipePicker, pickRecipeForMeal, quickLogRecipeByIdx, removeMealLocal,
+  openEditMealModal, closeEditMealModal, scaleEditMeal, saveEditedMeal, saveEditingMealAsCombo,
+  openDayCloserModal, closeDayCloserModal, runDayCloserAI,
+  openEatingOutModal, closeEatingOutModal, runEatingOutAI,
+  openBatchPlanModal, closeBatchPlanModal, runBatchPlanAI, applyBatchPlanToShopping,
+  handleLabPhoto, handleReceiptImage,
+  openRecipeDetailByIdx, closeRecipeDetail, setRecipeDetailScale, setRecipeCat, toggleRecipeQuickFilter, renderRecipes,
+  toggleMenuRecipe, buildShoppingFromMenu, openChefModal, closeChefModal, generateAiRecipe, savePendingAiRecipe,
+  generateWeeklyReport, applySuggestedKcalGoal,
+  setScanMode, toggleBarcodeCamera, lookupBarcodeManual, handleImageSelected, retryLastScan, scaleScanResult, saveScanToHoy,
+  setSemaforoCat, renderSemaforo,
+  updateBudget, updateItemPrice, toggleShop, removeShopItem, addCustomShopItem, resetShopping, saveShoppingLog,
+  setActiveChart, saveWeight, deleteWeight, saveLab, deleteLab,
+  openSettings, closeSettings, saveSettings, testTelegramAlert, downloadRemindersICS, manualSync
 };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
-applyAppearance('dark', 'compact');
+applyAppearance('dark', 'compact', false);
 renderUserSelect();
 prefetchUsersList();

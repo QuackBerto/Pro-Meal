@@ -1,12 +1,13 @@
-const CACHE_NAME = 'nutriplan-v10.0';
+const CACHE_NAME = 'nutriplan-v11.0';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/styles.css?v=10.0',
-  './js/data.js?v=10.0',
-  './js/charts.js?v=10.0',
-  './js/app.js?v=10.0'
+  './css/styles.css?v=11.0',
+  './js/foods.js?v=11.0',
+  './js/data.js?v=11.0',
+  './js/charts.js?v=11.0',
+  './js/app.js?v=11.0'
 ];
 
 self.addEventListener('install', e => {
@@ -26,7 +27,11 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  if (url.hostname.includes('script.google.com') || url.hostname.includes('googleusercontent.com')) return;
+  if (
+    url.hostname.includes('script.google.com') ||
+    url.hostname.includes('googleusercontent.com') ||
+    url.hostname.includes('openfoodfacts.org')
+  ) return;
 
   if (e.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
     e.respondWith(

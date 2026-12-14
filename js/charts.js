@@ -26,7 +26,6 @@ export function renderLineChart(containerId, points, options = {}) {
     ...p
   }));
 
-  // Smooth quadratic Bezier curve
   let pathD = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
   for (let i = 1; i < coords.length; i++) {
     const prev = coords[i - 1];
@@ -61,4 +60,31 @@ export function renderLineChart(containerId, points, options = {}) {
       <path d="${pathD}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="chart-line-anim" />
       ${dots}
     </svg>`;
+}
+
+export function renderWeeklyCalorieBars(containerId, days, goal, selectedDate) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  const maxVal = Math.max(goal * 1.15, ...days.map(d => d.kcal), 500);
+  const goalPct = Math.min(94, Math.round((goal / maxVal) * 100));
+
+  el.innerHTML = `
+    <div class="relative h-24 pt-2 flex items-end justify-between gap-1.5">
+      <div class="absolute inset-x-0 border-t border-dashed border-emerald-400/40 pointer-events-none" style="bottom: calc(${goalPct}% * 0.72 + 18px);"></div>
+      ${days.map(d => {
+        const hPct = d.kcal > 0 ? Math.max(8, Math.min(100, Math.round((d.kcal / maxVal) * 100))) : 4;
+        const isSelected = d.fecha === selectedDate;
+        const barColor = d.kcal === 0
+          ? 'bg-slate-500/20'
+          : (d.kcal <= goal * 1.03 ? 'bg-emerald-500' : (d.kcal <= goal * 1.15 ? 'bg-amber-500' : 'bg-rose-500'));
+        return `
+          <button type="button" onclick="window.app.selectDateDirect('${d.fecha}')" class="pressable flex-1 flex flex-col items-center gap-1 min-w-0">
+            <span class="text-[9px] font-bold tabular-nums ${d.kcal > 0 ? 'text-muted' : 'opacity-0'}">${d.kcal > 0 ? d.kcal : '0'}</span>
+            <div class="w-full h-14 flex items-end justify-center px-0.5">
+              <div class="w-full max-w-[24px] rounded-t-lg transition-all duration-500 ${barColor} ${isSelected ? 'ring-2 ring-white/70' : 'opacity-85'}" style="height: ${hPct}%;"></div>
+            </div>
+            <span class="text-[10px] font-bold ${isSelected ? 'text-emerald-400' : 'text-muted'}">${d.shortDay}</span>
+          </button>`;
+      }).join('')}
+    </div>`;
 }
