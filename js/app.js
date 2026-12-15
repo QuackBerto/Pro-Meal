@@ -2,6 +2,7 @@ import { DEFAULT_GAS_URL, DEFAULT_USERS, MEAL_SLOTS, HABITS, DEFAULT_COMBOS, RES
 import { FOODS_DB, FOOD_CATEGORIES, findFoodById, searchFoods, computeFoodMacros } from './foods.js';
 import { renderLineChart, renderWeeklyCalorieBars } from './charts.js';
 import { DEFAULT_GYM_ROUTINE, PRE_WORKOUT_SNACKS, getLocalSwapsForExercise, getLastPerformance, getExercisePR, detectSessionPRs, getWeeklyGymCount, playRestTimerBeep } from './gym.js';
+import { NUTRITION_GOALS, ACTIVITY_LEVELS, GYM_GOALS, DIET_PREF_OPTIONS, getGymGoalLabel, calculatePersonalizedPlan, buildUserAiProfileSummary } from './profile.js';
 
 function loadDefaultShopping() {
   return BASE_SHOPPING_CATALOG.map(item => ({ ...item, checked: false }));
@@ -15,7 +16,10 @@ function loadMergedUsers() {
   DEFAULT_USERS.forEach(du => {
     if (!byId[du.id]) saved.push({ ...du });
   });
-  return saved.map(u => ({ simpleMode: false, telegramChatId: '', gymWeeklyGoal: 4, gymWaterBonus: 500, ...u }));
+  return saved.map(u => {
+    const def = DEFAULT_USERS.find(d => d.id === u.id) || DEFAULT_USERS[0];
+    return { ...def, simpleMode: false, telegramChatId: '', gymWeeklyGoal: 4, gymWaterBonus: 500, ...u };
+  });
 }
 
 function getLocalDateStr(offsetDays = 0) {
@@ -93,8 +97,10 @@ const state = {
   gasUrl: DEFAULT_GAS_URL,
   users: loadMergedUsers(),
   currentUserId: null,
-  selectedLoginUserId: null,
-  pinBuffer: '',
+  authTab: 'login',
+  obStep: 1,
+  obCanCancel: false,
+  obDraft: null,
   selectedDate: getLocalDateStr(0),
   hoy: null,
   diarioHist: [],
@@ -165,6 +171,12 @@ function getEffectiveWaterGoal(u) {
 function getMacroGoals(u) {
   const kcal = Number(u?.kcalGoal) || 2000;
   const isGymDay = Boolean(state.hoy?.entreno);
+  if (u?.protGoal && u?.carbsGoal && u?.fatGoal) {
+    const prot = Number(u.protGoal) + (isGymDay ? 10 : 0);
+    const fat = Number(u.fatGoal);
+    const carbs = Math.max(50, Math.round((kcal - prot * 4 - fat * 9) / 4));
+    return { kcal, prot, carbs, fat };
+  }
   return {
     kcal,
     prot: Math.round((kcal * (isGymDay ? 0.32 : 0.28)) / 4),
@@ -487,12 +499,11 @@ function closeAllModalsSilent() {
 
 window.addEventListener('popstate', () => {
   const lockScreen = document.getElementById('lockScreen');
-  if (lockScreen && !lockScreen.classList.contains('hidden')) {
-    const pinStep = document.getElementById('pinPadStep');
-    if (pinStep && !pinStep.classList.contains('hidden')) {
-      backToUsers(true);
-      pushNavState({ screen: 'users' });
-    }
+  if (lockScreen && !lockScreen.classList.contains('hidden')) return;
+  const obScreen = document.getElementById('onboardingScreen');
+  if (obScreen && !obScreen.classList.contains('hidden')) {
+    if (state.obStep > 1) stepOnboarding(-1);
+    else if (state.obCanCancel) cancelOnboarding();
     return;
   }
   if (closeAllModalsSilent()) {
@@ -511,109 +522,182 @@ window.addEventListener('popstate', () => {
   pushNavState({ tab: 'hoy' });
 });
 
-// --- PREFETCH ---
-async function prefetchUsersList() {
-  if (!state.gasUrl || !navigator.onLine) return;
+// =========================================================================
+// AUTENTICACIÓN PRIVADA (USUARIO + CONTRASEÑA) + SESIÓN PERSISTENTE + ONBOARDING
+// =========================================================================
+const SESSION_KEY = 'nutri_auth_session_v13';
+
+function normalizeKey(str) {
+  return String(str || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '');
+}
+
+function upsertUserLocal(userObj) {
+  if (!userObj || !userObj.id) return null;
+  const idx = state.users.findIndex(u => u.id === userObj.id);
+  const existing = idx >= 0 ? state.users[idx] : {};
+  const merged = {
+    theme: existing.theme || 'dark',
+    fontSize: existing.fontSize || 'compact',
+    simpleMode: Boolean(existing.simpleMode),
+    ...existing,
+    ...userObj
+  };
+  if (idx >= 0) state.users[idx] = merged;
+  else state.users.push(merged);
+  localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
+  return merged;
+}
+
+function savePersistentSession(user) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify({
+    userId: user.id,
+    username: user.username || user.id,
+    savedAt: Date.now()
+  }));
+}
+
+function clearPersistentSession() {
+  localStorage.removeItem(SESSION_KEY);
+}
+
+function switchAuthTab(tab) {
+  state.authTab = tab;
+  document.getElementById('authLoginForm')?.classList.toggle('hidden', tab !== 'login');
+  document.getElementById('authRegisterForm')?.classList.toggle('hidden', tab !== 'register');
+  document.getElementById('authTab-login').className = `pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold ${tab === 'login' ? 'btn-primary' : 'text-muted'}`;
+  document.getElementById('authTab-register').className = `pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold ${tab === 'register' ? 'btn-primary' : 'text-muted'}`;
+  document.getElementById('authErrorMsg')?.classList.add('hidden');
+  document.getElementById('authRegErrorMsg')?.classList.add('hidden');
+}
+
+function togglePasswordVis(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const isPass = inp.type === 'password';
+  inp.type = isPass ? 'text' : 'password';
+  if (btn) btn.textContent = isPass ? '🙈' : '👁️';
+}
+
+function showAuthErr(elId, msg) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+async function submitLogin(ev) {
+  if (ev) ev.preventDefault();
+  const username = (document.getElementById('authLoginUser')?.value || '').trim();
+  const password = (document.getElementById('authLoginPass')?.value || '').trim();
+  const errEl = document.getElementById('authErrorMsg');
+  if (errEl) errEl.classList.add('hidden');
+  if (!username || !password) return showAuthErr('authErrorMsg', 'Escribe tu usuario y contraseña.');
+
+  const btn = document.getElementById('authLoginBtn');
+  btn.textContent = 'Verificando...'; btn.disabled = true;
+
   try {
-    const res = await fetch(`${state.gasUrl}?action=users`);
-    const data = await res.json();
-    if (data && data.status === 'ok' && Array.isArray(data.users) && data.users.length) {
-      const prefs = {};
-      state.users.forEach(u => { prefs[u.id] = { theme: u.theme, fontSize: u.fontSize, simpleMode: u.simpleMode }; });
-      state.users = data.users.map(u => ({ ...u, ...(prefs[u.id] || { theme: 'dark', fontSize: 'compact', simpleMode: false }) }));
-      localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
-      if (!state.currentUserId) renderUserSelect();
+    let authedUser = null;
+    if (state.gasUrl && navigator.onLine) {
+      const res = await fetch(state.gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'login', username, password })
+      });
+      const data = await res.json();
+      if (data && data.status === 'ok' && data.user) {
+        authedUser = upsertUserLocal(data.user);
+      } else {
+        showAuthErr('authErrorMsg', data?.message || 'Usuario o contraseña incorrectos.');
+        return;
+      }
+    } else {
+      // Fallback offline solo contra cuentas locales conocidas
+      const uNorm = normalizeKey(username);
+      const localMatch = state.users.find(u =>
+        (normalizeKey(u.username) === uNorm || normalizeKey(u.id) === uNorm || normalizeKey(u.name) === uNorm) &&
+        String(u.pin || '').trim() === password
+      );
+      if (!localMatch) {
+        showAuthErr('authErrorMsg', 'Sin conexión: no se pudo verificar la cuenta.');
+        return;
+      }
+      authedUser = localMatch;
     }
-  } catch {}
-}
 
-function prefetchUserSync(userId) {
-  if (!state.gasUrl || !navigator.onLine) return;
-  const savedVer = localStorage.getItem(uKey('sync_ver', userId)) || '';
-  const vParam = savedVer ? `&v=${encodeURIComponent(savedVer)}` : '';
-  state.prefetchMap[userId] = fetch(`${state.gasUrl}?userId=${encodeURIComponent(userId)}${vParam}`)
-    .then(r => r.json())
-    .catch(() => null);
-}
-
-// --- PERFILES (3 USUARIOS) + PIN ---
-const AVATAR_GRADS = ['from-emerald-400 to-teal-600', 'from-sky-400 to-indigo-600', 'from-amber-400 to-orange-600'];
-
-function renderUserSelect() {
-  document.getElementById('userCards').innerHTML = state.users.map((u, idx) => `
-    <button onclick="window.app.selectLoginUser('${u.id}')" class="pressable card card-hover p-5 flex sm:flex-col items-center gap-4 sm:gap-3 text-left sm:text-center">
-      <div class="rounded-2xl bg-gradient-to-br ${AVATAR_GRADS[idx % AVATAR_GRADS.length]} shadow-lg flex items-center justify-center text-xl font-extrabold text-white shrink-0" style="width:52px;height:52px;">
-        ${escapeHtml(u.name.charAt(0).toUpperCase())}
-      </div>
-      <div class="min-w-0 flex-1 sm:flex-none">
-        <div class="text-base font-extrabold text-main truncate">${escapeHtml(u.name)}</div>
-        <div class="text-xs text-muted mt-0.5 tabular-nums">${u.kcalGoal} kcal · ${(u.waterGoal / 1000).toFixed(1)} L</div>
-      </div>
-    </button>
-  `).join('');
-}
-
-function selectLoginUser(id) {
-  state.selectedLoginUserId = id;
-  state.pinBuffer = '';
-  const u = state.users.find(x => x.id === id);
-  document.getElementById('pinUserTitle').textContent = u.name;
-  document.getElementById('userSelectStep').classList.add('hidden');
-  document.getElementById('pinPadStep').classList.remove('hidden');
-  updatePinDots();
-  pushNavState({ screen: 'pin' });
-  prefetchUserSync(id);
-}
-
-function backToUsers() {
-  state.pinBuffer = '';
-  document.getElementById('pinPadStep').classList.add('hidden');
-  document.getElementById('userSelectStep').classList.remove('hidden');
-}
-
-function pressPin(digit) {
-  if (state.pinBuffer.length >= 4) return;
-  state.pinBuffer += String(digit);
-  updatePinDots();
-  if (state.pinBuffer.length === 4) setTimeout(verifyPin, 90);
-}
-
-function backspacePin() { state.pinBuffer = state.pinBuffer.slice(0, -1); updatePinDots(); }
-
-function updatePinDots() {
-  document.querySelectorAll('#pinDots span').forEach((d, i) => {
-    d.className = `w-3.5 h-3.5 rounded-full transition-all duration-150 ${i < state.pinBuffer.length ? 'bg-emerald-400 scale-115 shadow-[0_0_12px_#10B981]' : 'bg-slate-500/30'}`;
-  });
-}
-
-function verifyPin() {
-  const u = state.users.find(x => x.id === state.selectedLoginUserId);
-  if (u && String(u.pin) === state.pinBuffer) {
-    loginSuccess(u.id);
-  } else {
-    const dotsBox = document.getElementById('pinDots');
-    dotsBox.classList.add('shake');
-    setTimeout(() => dotsBox.classList.remove('shake'), 300);
-    state.pinBuffer = '';
-    updatePinDots();
-    toast('PIN incorrecto');
+    document.getElementById('authLoginPass').value = '';
+    savePersistentSession(authedUser);
+    enterAuthenticatedUser(authedUser.id, false);
+  } catch {
+    showAuthErr('authErrorMsg', 'Error de conexión con el servidor. Intenta de nuevo.');
+  } finally {
+    btn.textContent = 'Entrar a mi cuenta'; btn.disabled = false;
   }
 }
 
-function loginSuccess(userId) {
+async function submitRegister(ev) {
+  if (ev) ev.preventDefault();
+  const name = (document.getElementById('authRegName')?.value || '').trim();
+  const username = (document.getElementById('authRegUser')?.value || '').trim();
+  const password = (document.getElementById('authRegPass')?.value || '').trim();
+  const errEl = document.getElementById('authRegErrorMsg');
+  if (errEl) errEl.classList.add('hidden');
+  if (normalizeKey(username).length < 3) return showAuthErr('authRegErrorMsg', 'El usuario debe tener al menos 3 letras o números.');
+  if (password.length < 4) return showAuthErr('authRegErrorMsg', 'La contraseña debe tener al menos 4 caracteres.');
+
+  const btn = document.getElementById('authRegBtn');
+  btn.textContent = 'Creando cuenta...'; btn.disabled = true;
+
+  try {
+    const res = await fetch(state.gasUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'register', username, name, password })
+    });
+    const data = await res.json();
+    if (!data || data.status !== 'ok' || !data.user) {
+      showAuthErr('authRegErrorMsg', data?.message || 'No se pudo crear la cuenta.');
+      return;
+    }
+    const created = upsertUserLocal(data.user);
+    document.getElementById('authRegPass').value = '';
+    savePersistentSession(created);
+    enterAuthenticatedUser(created.id, true);
+  } catch {
+    showAuthErr('authRegErrorMsg', 'Se necesita conexión a internet para crear una cuenta nueva.');
+  } finally {
+    btn.textContent = 'Crear cuenta y calcular mi plan'; btn.disabled = false;
+  }
+}
+
+function enterAuthenticatedUser(userId, forceOnboarding) {
   state.currentUserId = userId;
   loadUserLocalData();
   const u = getCurrentUser();
   applyAppearance(u.theme || 'dark', u.fontSize || 'compact', u.simpleMode);
 
   document.getElementById('lockScreen').classList.add('hidden');
+
+  if (forceOnboarding || !u.onboardingDone) {
+    openOnboarding(false);
+    return;
+  }
+
+  openAppShell();
+  syncFromServer(false);
+}
+
+function openAppShell() {
+  const u = getCurrentUser();
+  document.getElementById('lockScreen').classList.add('hidden');
+  document.getElementById('onboardingScreen').classList.add('hidden');
   document.getElementById('appShell').classList.remove('hidden');
 
   document.getElementById('activeUserBadge').textContent = u.name;
   document.getElementById('sidebarUserName').textContent = u.name;
   const av = document.getElementById('mobileAvatarBtn');
   if (av) av.textContent = u.name.charAt(0).toUpperCase();
-  document.getElementById('goalWeightDisplay').textContent = `${u.goalWeight.toFixed(1)} kg`;
+  document.getElementById('goalWeightDisplay').textContent = `${Number(u.goalWeight || 75).toFixed(1)} kg`;
 
   state.syncVersion = localStorage.getItem(uKey('sync_ver')) || '';
   state.currentTab = 'hoy';
@@ -621,18 +705,335 @@ function loginSuccess(userId) {
   renderActiveTabIfNeeded(true);
   updateSyncBadge();
   pushNavState({ tab: 'hoy' });
-  syncFromServer(false);
+}
+
+function tryRestoreSession() {
+  const raw = localStorage.getItem(SESSION_KEY);
+  if (!raw) {
+    document.getElementById('lockScreen').classList.remove('hidden');
+    return;
+  }
+  try {
+    const sess = JSON.parse(raw);
+    if (sess && sess.userId) {
+      // Asegura que el perfil exista localmente antes de abrir
+      if (!state.users.some(u => u.id === sess.userId)) {
+        upsertUserLocal({ id: sess.userId, username: sess.username || sess.userId, name: sess.username || 'Usuario', onboardingDone: true });
+      }
+      enterAuthenticatedUser(sess.userId, false);
+      return;
+    }
+  } catch {}
+  clearPersistentSession();
+  document.getElementById('lockScreen').classList.remove('hidden');
 }
 
 function logoutUser() {
+  if (!confirm('¿Cerrar sesión en este dispositivo?')) return;
   if (state.hoyDirty) flushPendingHoyNow(true);
   stopBarcodeCamera();
+  stopRestTimer();
+  clearPersistentSession();
   state.currentUserId = null;
-  state.pinBuffer = '';
+  closeAllModalsSilent();
   document.getElementById('appShell').classList.add('hidden');
+  document.getElementById('onboardingScreen').classList.add('hidden');
   document.getElementById('lockScreen').classList.remove('hidden');
-  backToUsers();
-  renderUserSelect();
+  switchAuthTab('login');
+  toast('Sesión cerrada');
+}
+
+// --- CUESTIONARIO INICIAL (ONBOARDING 4 PASOS) ---
+function openOnboarding(canCancel = false) {
+  const u = getCurrentUser();
+  state.obCanCancel = Boolean(canCancel);
+  state.obStep = 1;
+  const latestWeight = state.progreso.length ? state.progreso[0].peso : (Number(u.startWeight) || 75);
+  state.obDraft = {
+    name: u.name || '',
+    sex: u.sex || 'M',
+    age: Number(u.age) || 26,
+    heightCm: Number(u.heightCm) || 170,
+    weightKg: latestWeight,
+    goalWeight: Number(u.goalWeight) || Math.max(45, Math.round(latestWeight - 5)),
+    goalType: u.goalType || 'fat_loss',
+    activityLevel: u.activityLevel || 'light',
+    gymGoal: u.gymGoal || 'bajar_grasa',
+    gymWeeklyGoal: u.gymWeeklyGoal !== undefined ? Number(u.gymWeeklyGoal) : 4,
+    gymLevel: u.gymLevel || 'Principiante',
+    gymMinutes: Number(u.gymMinutes) || 60,
+    gymEquipment: u.gymEquipment || 'Gimnasio completo',
+    gymNotes: u.gymNotes || '',
+    dietPrefs: Array.isArray(u.dietPrefs) ? [...u.dietPrefs] : [],
+    dietNotes: u.dietNotes || ''
+  };
+
+  document.getElementById('obName').value = state.obDraft.name;
+  document.getElementById('obAge').value = state.obDraft.age;
+  document.getElementById('obHeight').value = state.obDraft.heightCm;
+  document.getElementById('obWeight').value = state.obDraft.weightKg;
+  document.getElementById('obGoalWeight').value = state.obDraft.goalWeight;
+  document.getElementById('obGymDays').value = String(state.obDraft.gymWeeklyGoal);
+  document.getElementById('obGymLevel').value = state.obDraft.gymLevel;
+  document.getElementById('obGymMins').value = String(state.obDraft.gymMinutes);
+  document.getElementById('obGymEquip').value = state.obDraft.gymEquipment;
+  document.getElementById('obGymNotes').value = state.obDraft.gymNotes;
+  document.getElementById('obDietNotes').value = state.obDraft.dietNotes;
+
+  document.getElementById('obCancelBtn')?.classList.toggle('hidden', !state.obCanCancel);
+  document.getElementById('appShell').classList.add('hidden');
+  document.getElementById('lockScreen').classList.add('hidden');
+  document.getElementById('onboardingScreen').classList.remove('hidden');
+  renderOnboardingStep();
+}
+
+function openOnboardingFromSettings() {
+  closeSettings();
+  openOnboarding(true);
+}
+
+function cancelOnboarding() {
+  document.getElementById('onboardingScreen').classList.add('hidden');
+  openAppShell();
+}
+
+function setObSex(sex) {
+  if (!state.obDraft) return;
+  state.obDraft.sex = sex;
+  document.getElementById('obSex-M')?.classList.toggle('selected', sex === 'M');
+  document.getElementById('obSex-F')?.classList.toggle('selected', sex === 'F');
+}
+
+function selectObGoal(id) {
+  if (!state.obDraft) return;
+  state.obDraft.goalType = id;
+  renderOnboardingChoiceLists();
+}
+
+function selectObActivity(id) {
+  if (!state.obDraft) return;
+  state.obDraft.activityLevel = id;
+  renderOnboardingChoiceLists();
+}
+
+function selectObGymGoal(id) {
+  if (!state.obDraft) return;
+  state.obDraft.gymGoal = id;
+  renderOnboardingChoiceLists();
+}
+
+function toggleObDietPref(pref) {
+  if (!state.obDraft) return;
+  const idx = state.obDraft.dietPrefs.indexOf(pref);
+  if (idx >= 0) state.obDraft.dietPrefs.splice(idx, 1);
+  else state.obDraft.dietPrefs.push(pref);
+  renderOnboardingDietPrefs();
+}
+
+function syncObInputsToDraft() {
+  if (!state.obDraft) return;
+  state.obDraft.name = document.getElementById('obName')?.value.trim() || state.obDraft.name;
+  state.obDraft.age = Number(document.getElementById('obAge')?.value) || 26;
+  state.obDraft.heightCm = Number(document.getElementById('obHeight')?.value) || 170;
+  state.obDraft.weightKg = Number(document.getElementById('obWeight')?.value) || 75;
+  state.obDraft.goalWeight = Number(document.getElementById('obGoalWeight')?.value) || state.obDraft.weightKg;
+  state.obDraft.gymWeeklyGoal = Number(document.getElementById('obGymDays')?.value) ?? 4;
+  state.obDraft.gymLevel = document.getElementById('obGymLevel')?.value || 'Principiante';
+  state.obDraft.gymMinutes = Number(document.getElementById('obGymMins')?.value) || 60;
+  state.obDraft.gymEquipment = document.getElementById('obGymEquip')?.value || 'Gimnasio completo';
+  state.obDraft.gymNotes = document.getElementById('obGymNotes')?.value.trim() || '';
+  state.obDraft.dietNotes = document.getElementById('obDietNotes')?.value.trim() || '';
+}
+
+function renderOnboardingChoiceLists() {
+  const d = state.obDraft;
+  if (!d) return;
+  const gEl = document.getElementById('obGoalCards');
+  if (gEl) {
+    gEl.innerHTML = NUTRITION_GOALS.map(g => `
+      <button type="button" onclick="window.app.selectObGoal('${g.id}')" class="choice-card ${d.goalType === g.id ? 'selected' : ''}">
+        <div class="text-sm font-extrabold text-main">${g.label}</div>
+        <div class="text-[11px] text-muted mt-0.5">${g.sub}</div>
+      </button>`).join('');
+  }
+  const aEl = document.getElementById('obActivityCards');
+  if (aEl) {
+    aEl.innerHTML = ACTIVITY_LEVELS.map(a => `
+      <button type="button" onclick="window.app.selectObActivity('${a.id}')" class="choice-card ${d.activityLevel === a.id ? 'selected' : ''}">
+        <div class="text-sm font-extrabold text-main">${a.label}</div>
+        <div class="text-[11px] text-muted mt-0.5">${a.sub}</div>
+      </button>`).join('');
+  }
+  const ggEl = document.getElementById('obGymGoalCards');
+  if (ggEl) {
+    ggEl.innerHTML = GYM_GOALS.map(g => `
+      <button type="button" onclick="window.app.selectObGymGoal('${g.id}')" class="choice-card ${d.gymGoal === g.id ? 'selected' : ''}">
+        <div class="text-xs sm:text-sm font-extrabold text-main">${g.label}</div>
+        <div class="text-[10px] text-muted mt-0.5">${g.desc}</div>
+      </button>`).join('');
+  }
+}
+
+function renderOnboardingDietPrefs() {
+  const el = document.getElementById('obDietPrefs');
+  if (!el || !state.obDraft) return;
+  el.innerHTML = DIET_PREF_OPTIONS.map(pref => {
+    const active = state.obDraft.dietPrefs.includes(pref);
+    return `<button type="button" onclick="window.app.toggleObDietPref('${escapeJsStr(pref)}')" class="pressable px-3 py-2 rounded-xl text-xs font-bold ${active ? 'btn-primary' : 'card-soft text-muted'}">${active ? '✓ ' : ''}${escapeHtml(pref)}</button>`;
+  }).join('');
+}
+
+function renderOnboardingSummary() {
+  syncObInputsToDraft();
+  const calc = calculatePersonalizedPlan(state.obDraft);
+  const tdeeEl = document.getElementById('obTdeeBadge');
+  if (tdeeEl) tdeeEl.textContent = `Gasto diario: ~${calc.tdee} kcal`;
+  const box = document.getElementById('obSummaryCard');
+  if (box) {
+    box.innerHTML = `
+      <div class="card-soft p-2.5"><span class="text-[10px] text-muted block">Calorías</span><strong class="text-base text-main tabular-nums">${calc.kcalGoal}</strong></div>
+      <div class="card-soft p-2.5"><span class="text-[10px] text-muted block">Proteína</span><strong class="text-base text-emerald-400 tabular-nums">${calc.protGoal}g</strong></div>
+      <div class="card-soft p-2.5"><span class="text-[10px] text-muted block">Carbs</span><strong class="text-base text-amber-400 tabular-nums">${calc.carbsGoal}g</strong></div>
+      <div class="card-soft p-2.5"><span class="text-[10px] text-muted block">Grasas</span><strong class="text-base text-sky-400 tabular-nums">${calc.fatGoal}g</strong></div>
+      <div class="card-soft p-2.5 col-span-2 sm:col-span-1"><span class="text-[10px] text-muted block">Agua</span><strong class="text-base text-sky-400 tabular-nums">${(calc.waterGoal / 1000).toFixed(1)} L</strong></div>`;
+  }
+}
+
+function renderOnboardingStep() {
+  const step = state.obStep;
+  const titles = {
+    1: 'Cuéntame sobre ti',
+    2: 'Tu objetivo y actividad',
+    3: 'Tu enfoque en el Gym',
+    4: 'Preferencias y tu plan'
+  };
+  document.getElementById('obStepBadge').textContent = `Paso ${step} de 4`;
+  document.getElementById('obStepTitle').textContent = titles[step];
+  document.getElementById('obProgressBar').style.width = `${step * 25}%`;
+
+  [1, 2, 3, 4].forEach(s => {
+    document.getElementById('obStep-' + s)?.classList.toggle('hidden', s !== step);
+  });
+  document.getElementById('obPrevBtn')?.classList.toggle('hidden', step === 1);
+  const nextBtn = document.getElementById('obNextBtn');
+  if (nextBtn) {
+    nextBtn.textContent = step === 4 ? '✅ Guardar mi plan y entrar' : 'Siguiente →';
+    nextBtn.className = `pressable flex-1 py-3.5 rounded-2xl text-sm font-bold ${step === 4 ? 'btn-emerald' : 'btn-primary'}`;
+  }
+
+  setObSex(state.obDraft.sex);
+  if (step === 2 || step === 3) renderOnboardingChoiceLists();
+  if (step === 4) {
+    renderOnboardingDietPrefs();
+    renderOnboardingSummary();
+  }
+  document.getElementById('onboardingScreen')?.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function stepOnboarding(delta) {
+  syncObInputsToDraft();
+  if (delta > 0 && state.obStep === 1) {
+    if (!state.obDraft.name) return toast('Escribe tu nombre');
+    if (state.obDraft.weightKg < 35 || state.obDraft.heightCm < 120) return toast('Revisa tu peso y estatura');
+  }
+  if (delta > 0 && state.obStep === 4) {
+    await finishOnboarding();
+    return;
+  }
+  state.obStep = Math.max(1, Math.min(4, state.obStep + delta));
+  renderOnboardingStep();
+}
+
+async function finishOnboarding() {
+  syncObInputsToDraft();
+  const d = state.obDraft;
+  const calc = calculatePersonalizedPlan(d);
+  const u = getCurrentUser();
+
+  Object.assign(u, {
+    name: d.name || u.name,
+    sex: d.sex,
+    age: d.age,
+    heightCm: d.heightCm,
+    startWeight: d.weightKg,
+    goalWeight: d.goalWeight,
+    activityLevel: d.activityLevel,
+    goalType: d.goalType,
+    gymGoal: d.gymGoal,
+    gymWeeklyGoal: d.gymWeeklyGoal,
+    gymWaterBonus: calc.gymWaterBonus,
+    gymLevel: d.gymLevel,
+    gymMinutes: d.gymMinutes,
+    gymEquipment: d.gymEquipment,
+    gymNotes: d.gymNotes,
+    dietPrefs: d.dietPrefs,
+    dietNotes: d.dietNotes,
+    kcalGoal: calc.kcalGoal,
+    protGoal: calc.protGoal,
+    carbsGoal: calc.carbsGoal,
+    fatGoal: calc.fatGoal,
+    waterGoal: calc.waterGoal,
+    onboardingDone: true
+  });
+
+  localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
+  const autoGenGym = Boolean(document.getElementById('obAutoGenGym')?.checked) && d.gymWeeklyGoal >= 2;
+
+  // Registra su peso inicial si aún no tiene historial de pesajes
+  if (!state.progreso.length && d.weightKg) {
+    const firstWeight = { fecha: getLocalDateStr(0), peso: d.weightKg, cintura: null, notas: 'Peso inicial' };
+    state.progreso.unshift(firstWeight);
+    localStorage.setItem(uKey('progreso'), JSON.stringify(state.progreso));
+    postGas({ action: 'saveProgress', userId: u.id, data: firstWeight }).catch(() => {});
+  }
+
+  openAppShell();
+  toast(`¡Plan calculado: ${calc.kcalGoal} kcal · ${calc.protGoal}g prot! ✓`);
+
+  try {
+    await postGas({ action: 'updateUser', userId: u.id, data: u });
+  } catch {}
+
+  if (autoGenGym && state.gasUrl && navigator.onLine) {
+    toast('Armando tu rutina de gym personalizada con IA...');
+    try {
+      const res = await fetch(state.gasUrl, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'generateGymRoutine',
+          userId: u.id,
+          days: u.gymWeeklyGoal,
+          minutes: u.gymMinutes,
+          level: u.gymLevel,
+          equipment: u.gymEquipment,
+          notes: u.gymNotes,
+          gymGoal: u.gymGoal,
+          userProfile: u
+        })
+      });
+      const data = await res.json();
+      if (data.status === 'ok' && data.plan && Array.isArray(data.plan.days) && data.plan.days.length) {
+        state.gymRoutine = data.plan.days.map((day, di) => ({
+          id: day.id || ('d' + (di + 1)),
+          name: day.name || ('Día ' + (di + 1)),
+          focus: day.focus || '',
+          exercises: (day.exercises || []).map((e, ei) => ({
+            id: e.id || ('ex_' + di + '_' + ei + '_' + Date.now()),
+            name: e.name,
+            muscle: e.muscle || 'Pecho',
+            sets: Number(e.sets) || 3,
+            targetReps: String(e.targetReps || '10-12'),
+            restSec: Number(e.restSec) || 90
+          }))
+        }));
+        state.activeGymDayIdx = 0;
+        state.gymDraft = {};
+        saveGymDraftLocal();
+        await persistGymRoutine();
+        toast('¡Tu rutina de gym personalizada ya está lista en Progreso → Gym! 🏋️');
+      }
+    } catch {}
+  }
 }
 
 function loadUserLocalData() {
@@ -1463,7 +1864,7 @@ async function runDayCloserAI() {
   try {
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'suggestDayCloser', userId: state.currentUserId, remaining, ingredients, momento })
+      body: JSON.stringify({ action: 'suggestDayCloser', userId: state.currentUserId, remaining, ingredients, momento, userProfileSummary: buildUserAiProfileSummary(getCurrentUser()) })
     });
     const data = await res.json();
     if (data.status !== 'ok' || !data.plan) throw new Error(data.message);
@@ -1504,7 +1905,7 @@ async function runEatingOutAI(presetPlace) {
   try {
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'eatingOutCoach', userId: state.currentUserId, place, remaining })
+      body: JSON.stringify({ action: 'eatingOutCoach', userId: state.currentUserId, place, remaining, userProfileSummary: buildUserAiProfileSummary(getCurrentUser()) })
     });
     const data = await res.json();
     if (data.status !== 'ok' || !data.coach) throw new Error(data.message);
@@ -1545,7 +1946,7 @@ async function runBatchPlanAI() {
   try {
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'planWeeklyBatch', userId: state.currentUserId, budget, days, people, notes })
+      body: JSON.stringify({ action: 'planWeeklyBatch', userId: state.currentUserId, budget, days, people, notes, userProfileSummary: buildUserAiProfileSummary(getCurrentUser()) })
     });
     const data = await res.json();
     if (data.status !== 'ok' || !data.plan) throw new Error(data.message);
@@ -2006,7 +2407,7 @@ async function analyzeWithGemini(base64) {
   try {
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'scanImage', userId: state.currentUserId, imageBase64: base64, mimeType: 'image/jpeg', mode: state.scanMode })
+      body: JSON.stringify({ action: 'scanImage', userId: state.currentUserId, imageBase64: base64, mimeType: 'image/jpeg', mode: state.scanMode, userProfileSummary: buildUserAiProfileSummary(getCurrentUser()) })
     });
     const text = await res.text();
     let data = null;
@@ -2315,7 +2716,7 @@ async function generateAiRecipe() {
   try {
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'generateRecipe', userId: state.currentUserId, ingredients, mealType })
+      body: JSON.stringify({ action: 'generateRecipe', userId: state.currentUserId, ingredients, mealType, userProfileSummary: buildUserAiProfileSummary(getCurrentUser()) })
     });
     const data = await res.json();
     if (data.status !== 'ok') throw new Error(data.message);
@@ -2585,7 +2986,8 @@ function printDoctorReport() {
 function openSettings() {
   const u = getCurrentUser();
   document.getElementById('profName').value = u.name;
-  document.getElementById('profPin').value = u.pin;
+  document.getElementById('profUsername').value = u.username || u.id;
+  document.getElementById('profNewPass').value = '';
   document.getElementById('profKcal').value = u.kcalGoal;
   document.getElementById('profWater').value = u.waterGoal;
   document.getElementById('profGoalWeight').value = u.goalWeight;
@@ -2606,11 +3008,15 @@ function closeSettings() { document.getElementById('settingsModal').classList.ad
 
 async function saveSettings() {
   const u = getCurrentUser();
-  const newPin = document.getElementById('profPin').value.trim();
-  if (!/^\d{4}$/.test(newPin)) return toast('El PIN debe ser de 4 números');
+  const newUsername = normalizeKey(document.getElementById('profUsername').value);
+  const newPass = document.getElementById('profNewPass').value.trim();
+  if (newUsername.length < 3) return toast('El usuario debe tener al menos 3 letras o números');
+  if (newPass && newPass.length < 4) return toast('La nueva contraseña debe tener mínimo 4 caracteres');
 
   u.name = document.getElementById('profName').value.trim() || u.name;
-  u.pin = newPin;
+  u.username = newUsername;
+  if (newPass) u.newPassword = newPass;
+  else delete u.newPassword;
   u.kcalGoal = Number(document.getElementById('profKcal').value) || 2000;
   u.waterGoal = Number(document.getElementById('profWater').value) || 3000;
   u.goalWeight = Number(document.getElementById('profGoalWeight').value) || u.goalWeight;
@@ -2633,7 +3039,13 @@ async function saveSettings() {
   closeSettings();
   renderHoy(); renderMeals(); renderProgress();
 
-  try { await postGas({ action: 'updateUser', userId: u.id, data: u }); toast('Ajustes guardados ✓'); }
+  try {
+    await postGas({ action: 'updateUser', userId: u.id, data: u });
+    delete u.newPassword;
+    localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
+    savePersistentSession(u);
+    toast('Ajustes guardados ✓');
+  }
   catch { toast('Guardado en cola offline'); }
 }
 
@@ -2727,11 +3139,11 @@ async function syncFromServer(force) {
       }
       if (data.unchanged) { updateSyncBadge(); return; }
 
-      if (data.users && data.users.length) {
-        const prefs = {};
-        state.users.forEach(u => { prefs[u.id] = { theme: u.theme, fontSize: u.fontSize, simpleMode: u.simpleMode }; });
-        state.users = data.users.map(u => ({ ...u, ...(prefs[u.id] || { theme: 'dark', fontSize: 'compact', simpleMode: false }) }));
-        localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
+      if (data.user && data.user.id) {
+        upsertUserLocal(data.user);
+      } else if (data.users && data.users.length) {
+        const mine = data.users.find(u => u.id === state.currentUserId);
+        if (mine) upsertUserLocal(mine);
       }
       if (data.diarioHist) state.diarioHist = data.diarioHist;
       if (data.hoy && !state.diarioHist.some(d => d.fecha === data.hoy.fecha)) state.diarioHist.push(data.hoy);
@@ -2854,6 +3266,8 @@ function renderGym() {
   if (wBig) wBig.textContent = `${weekDone} / ${weekGoal}`;
   const wBar = document.getElementById('gymWeeklyBar');
   if (wBar) wBar.style.width = Math.min(100, Math.round((weekDone / Math.max(1, weekGoal)) * 100)) + '%';
+  const gBadge = document.getElementById('gymUserGoalBadge');
+  if (gBadge) gBadge.textContent = `🎯 Enfoque: ${getGymGoalLabel(u.gymGoal)} · ${u.gymLevel || 'Principiante'}`;
 
   if (!state.gymRoutine.length) {
     state.gymRoutine = JSON.parse(JSON.stringify(DEFAULT_GYM_ROUTINE));
@@ -3197,6 +3611,25 @@ async function removeGymExercise(exIdx) {
 }
 
 function openGymAiModal() {
+  const u = getCurrentUser();
+  const hint = document.getElementById('gymAiProfileHint');
+  if (hint) {
+    const sexLabel = u.sex === 'F' ? 'Mujer' : 'Hombre';
+    hint.textContent = `Personalizada para ${u.name}: ${sexLabel} · ${u.age || 26} años · ${u.startWeight || 75} kg · ${u.heightCm || 170} cm`;
+  }
+  const gSel = document.getElementById('gymAiGoal');
+  if (gSel && u.gymGoal) gSel.value = u.gymGoal;
+  const dSel = document.getElementById('gymAiDays');
+  if (dSel && u.gymWeeklyGoal >= 2) dSel.value = String(Math.min(6, Math.max(2, u.gymWeeklyGoal)));
+  const mSel = document.getElementById('gymAiMins');
+  if (mSel && u.gymMinutes) mSel.value = String(u.gymMinutes);
+  const lSel = document.getElementById('gymAiLevel');
+  if (lSel && u.gymLevel) lSel.value = u.gymLevel;
+  const eSel = document.getElementById('gymAiEquip');
+  if (eSel && u.gymEquipment) eSel.value = u.gymEquipment;
+  const nIn = document.getElementById('gymAiNotes');
+  if (nIn) nIn.value = u.gymNotes || '';
+
   document.getElementById('gymAiResult').classList.add('hidden');
   document.getElementById('gymAiModal').classList.remove('hidden');
   pushNavState({ modal: 'gymAi' });
@@ -3205,18 +3638,31 @@ function closeGymAiModal() { document.getElementById('gymAiModal').classList.add
 
 async function runGymRoutineAI() {
   if (!state.gasUrl) return toast('Falta configurar el enlace /exec');
+  const u = getCurrentUser();
+  const gymGoal = document.getElementById('gymAiGoal')?.value || u.gymGoal || 'bajar_grasa';
   const days = document.getElementById('gymAiDays').value;
   const minutes = document.getElementById('gymAiMins').value;
   const level = document.getElementById('gymAiLevel').value;
   const equipment = document.getElementById('gymAiEquip').value;
   const notes = document.getElementById('gymAiNotes').value.trim();
+
+  // Guarda preferencias de gym en el perfil del usuario
+  u.gymGoal = gymGoal;
+  u.gymWeeklyGoal = Number(days) || u.gymWeeklyGoal;
+  u.gymMinutes = Number(minutes) || 60;
+  u.gymLevel = level;
+  u.gymEquipment = equipment;
+  u.gymNotes = notes;
+  localStorage.setItem('nutri_users_v8', JSON.stringify(state.users));
+  postGas({ action: 'updateUser', userId: u.id, data: u }).catch(() => {});
+
   const btn = document.getElementById('gymAiGenBtn');
   const box = document.getElementById('gymAiResult');
-  btn.textContent = 'Diseñando rutina...'; btn.disabled = true;
+  btn.textContent = 'Diseñando rutina personalizada...'; btn.disabled = true;
   try {
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'generateGymRoutine', userId: state.currentUserId, days, minutes, level, equipment, notes })
+      body: JSON.stringify({ action: 'generateGymRoutine', userId: state.currentUserId, days, minutes, level, equipment, notes, gymGoal, userProfile: u })
     });
     const data = await res.json();
     if (data.status !== 'ok' || !data.plan || !Array.isArray(data.plan.days)) throw new Error(data.message);
@@ -3337,7 +3783,8 @@ function shareShoppingWhatsApp() {
 }
 
 window.app = {
-  selectLoginUser, backToUsers, pressPin, backspacePin, logoutUser,
+  switchAuthTab, togglePasswordVis, submitLogin, submitRegister, logoutUser,
+  openOnboardingFromSettings, cancelOnboarding, setObSex, selectObGoal, selectObActivity, selectObGymGoal, toggleObDietPref, stepOnboarding,
   toggleQuickTheme, toggleSimpleModePreview, previewFontSize, switchTab, switchSubTab,
   openRescueModal, closeRescueModal, setRescueTab, printDoctorReport,
   addWater, toggleHabit, selectDateDirect, changeSelectedDate, jumpToToday, copyYesterdayMeals,
@@ -3370,5 +3817,4 @@ window.app = {
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
 applyAppearance('dark', 'compact', false);
-renderUserSelect();
-prefetchUsersList();
+tryRestoreSession();

@@ -13,55 +13,201 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=12.0" />
+  <link rel="stylesheet" href="./css/styles.css?v=13.0" />
   <title>NutriPlan Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body>
   <div class="ambient-mesh"></div>
 
-  <!-- PANTALLA DE PERFILES (3 USUARIOS) Y PIN -->
+  <!-- PANTALLA DE INICIO DE SESIÓN PRIVADO (SIN EXPONER PERFILES) -->
   <div id="lockScreen" class="lock-screen">
-    <div id="userSelectStep" class="w-full max-w-lg space-y-7 text-center stagger-1">
-      <div class="space-y-2.5">
+    <div class="auth-card space-y-6 stagger-1">
+      <div class="text-center space-y-2">
         <div class="w-16 h-16 mx-auto rounded-2xl btn-primary flex items-center justify-center shadow-xl">
           <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Z"/><circle cx="12" cy="9" r="2.5"/></svg>
         </div>
         <h1 class="text-3xl font-extrabold text-main tracking-tight">NutriPlan Pro</h1>
-        <p class="text-sm text-muted">Selecciona tu perfil para acceder</p>
+        <p class="text-xs sm:text-sm text-muted">Tu plan personal de nutrición y gimnasio</p>
       </div>
-      <div id="userCards" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
-      <p class="text-xs text-muted">PIN iniciales: <strong class="text-main">1234</strong> · <strong class="text-main">5678</strong> · <strong class="text-main">9012</strong></p>
-    </div>
 
-    <div id="pinPadStep" class="hidden w-full max-w-xs space-y-6 text-center stagger-1">
-      <div class="space-y-2">
-        <button onclick="window.app.backToUsers()" class="pressable inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full card-soft text-xs font-bold text-emerald-400">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m15 18-6-6 6-6"/></svg>
-          Cambiar perfil
-        </button>
-        <h2 id="pinUserTitle" class="text-2xl font-extrabold text-main">Usuario</h2>
-        <p class="text-xs text-muted">Ingresa tu PIN de 4 dígitos</p>
+      <div class="card p-5 space-y-4">
+        <div class="card-soft p-1 grid grid-cols-2 gap-1">
+          <button type="button" id="authTab-login" onclick="window.app.switchAuthTab('login')" class="pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold btn-primary">Iniciar Sesión</button>
+          <button type="button" id="authTab-register" onclick="window.app.switchAuthTab('register')" class="pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold text-muted">Crear Cuenta</button>
+        </div>
+
+        <!-- FORMULARIO LOGIN -->
+        <form id="authLoginForm" onsubmit="window.app.submitLogin(event)" class="space-y-3">
+          <div>
+            <label class="text-xs text-muted font-semibold block mb-1">Usuario</label>
+            <input id="authLoginUser" type="text" autocomplete="username" autocapitalize="none" placeholder="Ej. usuario1 o tu nombre" class="w-full px-3.5 py-3 text-sm" required />
+          </div>
+          <div>
+            <label class="text-xs text-muted font-semibold block mb-1">Contraseña</label>
+            <div class="relative flex items-center">
+              <input id="authLoginPass" type="password" autocomplete="current-password" placeholder="Tu contraseña o PIN actual" class="w-full px-3.5 py-3 pr-11 text-sm" required />
+              <button type="button" onclick="window.app.togglePasswordVis('authLoginPass', this)" class="absolute right-2.5 w-8 h-8 rounded-lg text-muted text-sm flex items-center justify-center" aria-label="Mostrar contraseña">👁️</button>
+            </div>
+          </div>
+          <p id="authErrorMsg" class="hidden text-xs font-bold text-rose-400 text-center"></p>
+          <button id="authLoginBtn" type="submit" class="pressable w-full btn-primary font-bold text-sm py-3.5 rounded-2xl">Entrar a mi cuenta</button>
+          <p class="text-[11px] text-muted text-center leading-relaxed pt-1">
+            Tu sesión quedará guardada en este dispositivo para entrar directo la próxima vez.
+          </p>
+        </form>
+
+        <!-- FORMULARIO REGISTRO -->
+        <form id="authRegisterForm" onsubmit="window.app.submitRegister(event)" class="hidden space-y-3">
+          <div>
+            <label class="text-xs text-muted font-semibold block mb-1">Tu nombre</label>
+            <input id="authRegName" type="text" placeholder="Ej. Ana, Carlos, Jorge..." class="w-full px-3.5 py-3 text-sm" required />
+          </div>
+          <div>
+            <label class="text-xs text-muted font-semibold block mb-1">Usuario (para entrar)</label>
+            <input id="authRegUser" type="text" autocapitalize="none" placeholder="Ej. ana26 (sin espacios)" class="w-full px-3.5 py-3 text-sm" required />
+          </div>
+          <div>
+            <label class="text-xs text-muted font-semibold block mb-1">Contraseña (mín. 4 caracteres)</label>
+            <div class="relative flex items-center">
+              <input id="authRegPass" type="password" autocomplete="new-password" placeholder="Elige una contraseña" class="w-full px-3.5 py-3 pr-11 text-sm" required />
+              <button type="button" onclick="window.app.togglePasswordVis('authRegPass', this)" class="absolute right-2.5 w-8 h-8 rounded-lg text-muted text-sm flex items-center justify-center" aria-label="Mostrar contraseña">👁️</button>
+            </div>
+          </div>
+          <p id="authRegErrorMsg" class="hidden text-xs font-bold text-rose-400 text-center"></p>
+          <button id="authRegBtn" type="submit" class="pressable w-full btn-emerald font-bold text-sm py-3.5 rounded-2xl">Crear cuenta y calcular mi plan</button>
+        </form>
       </div>
-      <div id="pinDots" class="flex justify-center gap-4 py-2">
-        <span class="w-3.5 h-3.5 rounded-full bg-slate-500/30"></span>
-        <span class="w-3.5 h-3.5 rounded-full bg-slate-500/30"></span>
-        <span class="w-3.5 h-3.5 rounded-full bg-slate-500/30"></span>
-        <span class="w-3.5 h-3.5 rounded-full bg-slate-500/30"></span>
+
+      <p class="text-[11px] text-center text-muted px-2">
+        ¿Ya tenías cuenta en versiones anteriores? Entra con <strong class="text-main">usuario1</strong>, <strong class="text-main">usuario2</strong> o <strong class="text-main">usuario3</strong> (o tu nombre) y tu PIN anterior.
+      </p>
+    </div>
+  </div>
+
+  <!-- CUESTIONARIO INICIAL PERSONALIZADO (ONBOARDING 4 PASOS) -->
+  <div id="onboardingScreen" class="hidden wizard-screen">
+    <div class="w-full max-w-lg mx-auto space-y-5 pb-10">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <span id="obStepBadge" class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">Paso 1 de 4</span>
+          <h2 id="obStepTitle" class="text-xl sm:text-2xl font-extrabold text-main tracking-tight">Cuéntame sobre ti</h2>
+        </div>
+        <button id="obCancelBtn" type="button" onclick="window.app.cancelOnboarding()" class="hidden pressable px-3 py-1.5 rounded-xl card-soft text-xs font-bold text-muted">Cerrar</button>
       </div>
-      <div class="grid grid-cols-3 gap-3.5 pt-1">
-        <button onclick="window.app.pressPin(1)" class="pin-key">1</button>
-        <button onclick="window.app.pressPin(2)" class="pin-key">2</button>
-        <button onclick="window.app.pressPin(3)" class="pin-key">3</button>
-        <button onclick="window.app.pressPin(4)" class="pin-key">4</button>
-        <button onclick="window.app.pressPin(5)" class="pin-key">5</button>
-        <button onclick="window.app.pressPin(6)" class="pin-key">6</button>
-        <button onclick="window.app.pressPin(7)" class="pin-key">7</button>
-        <button onclick="window.app.pressPin(8)" class="pin-key">8</button>
-        <button onclick="window.app.pressPin(9)" class="pin-key">9</button>
-        <div></div>
-        <button onclick="window.app.pressPin(0)" class="pin-key">0</button>
-        <button onclick="window.app.backspacePin()" class="pin-key text-lg" aria-label="Borrar">⌫</button>
+      <div class="w-full h-2 bg-slate-500/15 rounded-full overflow-hidden">
+        <div id="obProgressBar" class="h-full btn-primary transition-all duration-300 rounded-full" style="width: 25%"></div>
+      </div>
+
+      <!-- PASO 1: DATOS CORPORALES -->
+      <div id="obStep-1" class="card p-5 space-y-4">
+        <p class="text-xs text-muted">Usaremos estos datos para calcular con precisión tus calorías, proteína, carbohidratos, grasas y agua diaria.</p>
+        <div>
+          <label class="text-xs text-muted font-semibold block mb-1">¿Cómo te llamamos?</label>
+          <input id="obName" type="text" placeholder="Tu nombre" class="w-full px-3.5 py-2.5 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs text-muted font-semibold block mb-1.5">Sexo biológico (para fórmula metabólica)</label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="obSex-M" onclick="window.app.setObSex('M')" class="choice-card selected text-center font-extrabold text-sm text-main">👨 Hombre</button>
+            <button type="button" id="obSex-F" onclick="window.app.setObSex('F')" class="choice-card text-center font-extrabold text-sm text-main">👩 Mujer</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="text-xs text-muted font-semibold block mb-1">Edad (años)</label><input id="obAge" type="number" min="14" max="95" value="26" class="w-full px-3 py-2.5 tabular-nums" /></div>
+          <div><label class="text-xs text-muted font-semibold block mb-1">Estatura (cm)</label><input id="obHeight" type="number" min="120" max="230" value="174" class="w-full px-3 py-2.5 tabular-nums" /></div>
+          <div><label class="text-xs text-muted font-semibold block mb-1">Peso actual (kg)</label><input id="obWeight" type="number" step="0.1" min="35" max="250" value="80" class="w-full px-3 py-2.5 tabular-nums" /></div>
+          <div><label class="text-xs text-muted font-semibold block mb-1">Peso meta (kg)</label><input id="obGoalWeight" type="number" step="0.1" min="35" max="250" value="72" class="w-full px-3 py-2.5 tabular-nums" /></div>
+        </div>
+      </div>
+
+      <!-- PASO 2: OBJETIVO Y ACTIVIDAD DIARIA -->
+      <div id="obStep-2" class="hidden card p-5 space-y-4">
+        <div class="space-y-2">
+          <label class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">¿Cuál es tu objetivo principal?</label>
+          <div id="obGoalCards" class="space-y-2"></div>
+        </div>
+        <div class="space-y-2 pt-2 border-t border-[var(--border)]">
+          <label class="text-xs font-extrabold uppercase tracking-wider text-sky-400">Nivel de actividad diaria</label>
+          <div id="obActivityCards" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- PASO 3: TU ENFOQUE EN EL GYM -->
+      <div id="obStep-3" class="hidden card p-5 space-y-4">
+        <div class="space-y-2">
+          <label class="text-xs font-extrabold uppercase tracking-wider text-amber-400">¿Qué buscas lograr en el gimnasio?</label>
+          <div id="obGymGoalCards" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-[var(--border)]">
+          <div>
+            <label class="text-xs text-muted font-semibold block mb-1">Días de gym / semana</label>
+            <select id="obGymDays" class="w-full px-3 py-2.5">
+              <option value="0">0 días (no voy al gym)</option>
+              <option value="2">2 días</option>
+              <option value="3">3 días</option>
+              <option value="4" selected>4 días</option>
+              <option value="5">5 días</option>
+              <option value="6">6 días</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-muted font-semibold block mb-1">Tu nivel actual</label>
+            <select id="obGymLevel" class="w-full px-3 py-2.5">
+              <option value="Principiante" selected>Principiante</option>
+              <option value="Intermedio">Intermedio</option>
+              <option value="Avanzado">Avanzado</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-muted font-semibold block mb-1">Tiempo por sesión</label>
+            <select id="obGymMins" class="w-full px-3 py-2.5">
+              <option value="45">45 min</option>
+              <option value="60" selected>60 min</option>
+              <option value="75">75 min</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-muted font-semibold block mb-1">Equipo disponible</label>
+            <select id="obGymEquip" class="w-full px-3 py-2.5">
+              <option value="Gimnasio completo" selected>Gimnasio completo</option>
+              <option value="Solo mancuernas y banca">Solo mancuernas</option>
+              <option value="Casa / peso corporal">En casa / peso corporal</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs text-muted font-semibold block mb-1">Lesiones, molestias o preferencias (opcional)</label>
+          <input id="obGymNotes" type="text" placeholder="Ej. cuidar rodilla derecha, me gusta entrenar espalda..." class="w-full px-3.5 py-2.5 text-sm" />
+        </div>
+      </div>
+
+      <!-- PASO 4: PREFERENCIAS DE COMIDA + PLAN CALCULADO -->
+      <div id="obStep-4" class="hidden space-y-4">
+        <div class="card p-5 space-y-3">
+          <label class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Preferencias y restricciones alimentarias</label>
+          <p class="text-[11px] text-muted">Toca las que apliquen para ti (la IA las respetará en recetas, escáner y cenas):</p>
+          <div id="obDietPrefs" class="flex flex-wrap gap-2"></div>
+          <input id="obDietNotes" type="text" placeholder="Otras alergias o alimentos que no te gusten (opcional)..." class="w-full px-3.5 py-2.5 text-sm" />
+        </div>
+
+        <!-- RESUMEN CALCULADO EN VIVO -->
+        <div class="card p-5 space-y-3 border border-emerald-500/35">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">✨ Tu Plan Calculado</span>
+            <span id="obTdeeBadge" class="text-[11px] text-muted font-semibold tabular-nums">Gasto: 0 kcal</span>
+          </div>
+          <div id="obSummaryCard" class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center"></div>
+          <label class="flex items-center gap-2.5 pt-2 border-t border-[var(--border)] cursor-pointer">
+            <input id="obAutoGenGym" type="checkbox" checked class="w-4 h-4 accent-emerald-500" />
+            <span class="text-xs text-main font-semibold">Generar automáticamente mi rutina de gym personalizada con IA al entrar</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button id="obPrevBtn" type="button" onclick="window.app.stepOnboarding(-1)" class="hidden pressable px-5 py-3.5 rounded-2xl card text-main text-sm font-bold">← Atrás</button>
+        <button id="obNextBtn" type="button" onclick="window.app.stepOnboarding(1)" class="pressable flex-1 btn-primary py-3.5 rounded-2xl text-sm font-bold">Siguiente →</button>
       </div>
     </div>
   </div>
@@ -125,7 +271,7 @@
         </button>
         <button onclick="window.app.logoutUser()" class="side-btn text-rose-400">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          Cambiar Perfil
+          Cerrar Sesión
         </button>
       </div>
     </aside>
@@ -134,7 +280,7 @@
     <div class="main-column">
       <header class="app-header">
         <div class="min-w-0 flex items-center gap-2.5">
-          <button onclick="window.app.logoutUser()" class="lg:hidden pressable w-9 h-9 rounded-full btn-primary flex items-center justify-center text-sm font-extrabold shrink-0" id="mobileAvatarBtn" title="Cambiar perfil">U</button>
+          <button onclick="window.app.openSettings()" class="lg:hidden pressable w-9 h-9 rounded-full btn-primary flex items-center justify-center text-sm font-extrabold shrink-0" id="mobileAvatarBtn" title="Ajustes y perfil">U</button>
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <h1 id="headerTitle" class="text-lg sm:text-xl font-extrabold text-main truncate tracking-tight">Hoy</h1>
@@ -453,6 +599,7 @@
                     <div class="w-full h-2.5 bg-slate-500/15 rounded-full overflow-hidden">
                       <div id="gymWeeklyBar" class="h-full btn-primary transition-all duration-500 rounded-full" style="width: 0%"></div>
                     </div>
+                    <div id="gymUserGoalBadge" class="card-soft px-3 py-2 text-[11px] text-main font-semibold">🎯 Enfoque: Bajar grasa y tonificar</div>
                     <div class="grid grid-cols-2 gap-2">
                       <button onclick="window.app.openGymAiModal()" class="pressable py-2.5 px-3 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-400 text-xs font-bold">✨ Rutina IA</button>
                       <button onclick="window.app.startRestTimer(90)" class="pressable py-2.5 px-3 rounded-xl card-soft text-sky-400 text-xs font-bold">⏱️ Descanso 90s</button>
@@ -854,9 +1001,14 @@
     <div class="modal-panel space-y-4">
       <div class="flex justify-between items-center"><h2 class="text-lg font-extrabold text-main">Ajustes, Perfil y Alertas</h2><button onclick="window.app.closeSettings()" class="pressable w-8 h-8 rounded-full card-soft text-main text-sm font-bold">✕</button></div>
 
+      <button type="button" onclick="window.app.openOnboardingFromSettings()" class="pressable w-full py-3 rounded-2xl bg-emerald-500/12 border border-emerald-500/30 text-emerald-400 text-xs sm:text-sm font-bold">
+        📝 Repetir cuestionario y recalcular mi plan
+      </button>
+
       <div class="grid grid-cols-2 gap-3">
-        <div><label class="text-xs text-muted block mb-1">Nombre</label><input id="profName" type="text" class="w-full px-3 py-2.5" /></div>
-        <div><label class="text-xs text-muted block mb-1">PIN (4 números)</label><input id="profPin" type="text" maxlength="4" inputmode="numeric" class="w-full px-3 py-2.5" /></div>
+        <div><label class="text-xs text-muted block mb-1">Nombre visible</label><input id="profName" type="text" class="w-full px-3 py-2.5" /></div>
+        <div><label class="text-xs text-muted block mb-1">Usuario (login)</label><input id="profUsername" type="text" autocapitalize="none" class="w-full px-3 py-2.5" /></div>
+        <div class="col-span-2"><label class="text-xs text-muted block mb-1">Cambiar contraseña (deja vacío para mantener la actual)</label><input id="profNewPass" type="password" placeholder="Nueva contraseña (mín. 4 caracteres)" class="w-full px-3 py-2.5" /></div>
 
         <!-- Modo Simple (para cualquier edad) -->
         <div class="col-span-2 card-soft p-3 flex items-center justify-between gap-3">
@@ -898,8 +1050,11 @@
       </div>
 
       <div class="pt-2 border-t border-[var(--border)]"><label class="text-xs text-muted block mb-1">URL Google Apps Script (/exec)</label><input id="gasUrlInput" type="url" class="w-full px-3 py-2.5" /></div>
-      <button onclick="window.app.saveSettings()" class="pressable w-full btn-primary py-3.5 rounded-2xl text-sm font-bold">Guardar Cambios</button>
-      <p class="text-[11px] text-center text-muted pt-1">NutriPlan Pro · v12.0</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button onclick="window.app.saveSettings()" class="pressable w-full btn-primary py-3.5 rounded-2xl text-sm font-bold">Guardar Cambios</button>
+        <button type="button" onclick="window.app.logoutUser()" class="pressable w-full py-3.5 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-rose-400 text-sm font-bold">Cerrar Sesión</button>
+      </div>
+      <p class="text-[11px] text-center text-muted pt-1">NutriPlan Pro · v13.0</p>
     </div>
   </div>
 
@@ -951,10 +1106,22 @@
         </div>
         <button onclick="window.app.closeGymAiModal()" class="pressable w-8 h-8 rounded-full card-soft text-main text-sm font-bold">✕</button>
       </div>
+      <div id="gymAiProfileHint" class="card-soft p-2.5 text-[11px] text-emerald-400 font-semibold"></div>
+      <div>
+        <label class="text-xs text-muted font-semibold block mb-1">Objetivo específico de tu rutina</label>
+        <select id="gymAiGoal" class="w-full px-3 py-2.5">
+          <option value="bajar_grasa">🔥 Bajar grasa y tonificar</option>
+          <option value="hipertrofia">💪 Ganar masa muscular (Hipertrofia)</option>
+          <option value="fuerza">🏋️ Ganar fuerza general</option>
+          <option value="gluteo_pierna">🍑 Enfoque Glúteo y Pierna</option>
+          <option value="tren_superior">🦅 Enfoque Tren Superior (Espalda, Pecho, Brazos)</option>
+          <option value="salud">🌿 Salud, postura y condición física</option>
+        </select>
+      </div>
       <div class="grid grid-cols-2 gap-2.5">
         <div>
           <label class="text-xs text-muted block mb-1">Días por semana</label>
-          <select id="gymAiDays" class="w-full px-3 py-2.5"><option value="3">3 días</option><option value="4" selected>4 días</option><option value="5">5 días</option></select>
+          <select id="gymAiDays" class="w-full px-3 py-2.5"><option value="2">2 días</option><option value="3">3 días</option><option value="4" selected>4 días</option><option value="5">5 días</option><option value="6">6 días</option></select>
         </div>
         <div>
           <label class="text-xs text-muted block mb-1">Tiempo por sesión</label>
@@ -962,11 +1129,11 @@
         </div>
         <div>
           <label class="text-xs text-muted block mb-1">Nivel</label>
-          <select id="gymAiLevel" class="w-full px-3 py-2.5"><option value="Principiante" selected>Principiante</option><option value="Intermedio">Intermedio</option></select>
+          <select id="gymAiLevel" class="w-full px-3 py-2.5"><option value="Principiante" selected>Principiante</option><option value="Intermedio">Intermedio</option><option value="Avanzado">Avanzado</option></select>
         </div>
         <div>
           <label class="text-xs text-muted block mb-1">Equipo</label>
-          <select id="gymAiEquip" class="w-full px-3 py-2.5"><option value="Gimnasio completo" selected>Gimnasio completo</option><option value="Solo mancuernas y banca">Solo mancuernas</option></select>
+          <select id="gymAiEquip" class="w-full px-3 py-2.5"><option value="Gimnasio completo" selected>Gimnasio completo</option><option value="Solo mancuernas y banca">Solo mancuernas</option><option value="Casa / peso corporal">En casa / peso corporal</option></select>
         </div>
       </div>
       <input id="gymAiNotes" type="text" placeholder="Opcional: ej. cuidar rodillas, priorizar espalda y brazos..." class="w-full px-3.5 py-2.5 text-sm" />
@@ -1016,6 +1183,6 @@
   <div id="doctorPrintView"></div>
   <div id="toast" class="toast-pill"></div>
 
-  <script type="module" src="./js/app.js?v=12.0"></script>
+  <script type="module" src="./js/app.js?v=13.0"></script>
 </body>
 </html>

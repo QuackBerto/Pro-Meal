@@ -588,3 +588,35 @@ input:focus, textarea:focus, select:focus {
 [data-theme="light"] .pr-pill {
   color: #B45309;
 }
+
+/* === AUTH PRIVADO + WIZARD ONBOARDING v13.0 === */
+.auth-card {
+  width: 100%;
+  max-width: 410px;
+  margin: 0 auto;
+}
+.wizard-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background-color: var(--bg);
+  padding: calc(var(--sat) + 18px) 16px calc(var(--sab) + 28px) 16px;
+}
+.choice-card {
+  width: 100%;
+  text-align: left;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background-color: var(--card-soft);
+  border: 1.5px solid var(--border);
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.14s var(--ease-spring);
+}
+.choice-card.selected {
+  background-color: rgba(16, 185, 129, 0.14);
+  border-color: #10B981;
+}
+.choice-card:active { transform: scale(0.98); }

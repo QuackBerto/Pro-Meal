@@ -1,10 +1,10 @@
-// Datos base de NutriPlan Pro v12.0
+// Datos base de NutriPlan Pro v13.0
 export const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzaNefAA9szElDITz1Im4eS6RmlrbGv9sbC6gm3_flGa9aG_yYLmSJGJs3BJFbgKX9QOg/exec';
 
 export const DEFAULT_USERS = [
-  { id: 'u1', name: 'Usuario 1', pin: '1234', kcalGoal: 2100, waterGoal: 3000, startWeight: 98, goalWeight: 88, theme: 'dark', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 4, gymWaterBonus: 500 },
-  { id: 'u2', name: 'Usuario 2', pin: '5678', kcalGoal: 1800, waterGoal: 2500, startWeight: 75, goalWeight: 68, theme: 'light', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 4, gymWaterBonus: 500 },
-  { id: 'u3', name: 'Usuario 3', pin: '9012', kcalGoal: 2000, waterGoal: 2500, startWeight: 70, goalWeight: 65, theme: 'dark', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 4, gymWaterBonus: 500 }
+  { id: 'u1', username: 'usuario1', name: 'Usuario 1', pin: '1234', kcalGoal: 2100, protGoal: 150, carbsGoal: 215, fatGoal: 70, waterGoal: 3000, startWeight: 98, goalWeight: 88, theme: 'dark', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 4, gymWaterBonus: 500, sex: 'M', age: 26, heightCm: 174, activityLevel: 'light', goalType: 'fat_loss', gymGoal: 'bajar_grasa', gymLevel: 'Principiante', gymMinutes: 60, gymEquipment: 'Gimnasio completo', gymNotes: '', dietPrefs: ['Sin azúcar añadida', 'Bajo en sodio', 'Sin pan / harinas refinadas', 'Sin atún', 'Reducir carnes rojas'], dietNotes: '', onboardingDone: false },
+  { id: 'u2', username: 'usuario2', name: 'Usuario 2', pin: '5678', kcalGoal: 1800, protGoal: 125, carbsGoal: 185, fatGoal: 60, waterGoal: 2500, startWeight: 75, goalWeight: 68, theme: 'light', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 3, gymWaterBonus: 500, sex: 'F', age: 26, heightCm: 165, activityLevel: 'light', goalType: 'fat_loss', gymGoal: 'gluteo_pierna', gymLevel: 'Principiante', gymMinutes: 60, gymEquipment: 'Gimnasio completo', gymNotes: '', dietPrefs: ['Sin azúcar añadida', 'Bajo en sodio'], dietNotes: '', onboardingDone: false },
+  { id: 'u3', username: 'usuario3', name: 'Usuario 3', pin: '9012', kcalGoal: 2000, protGoal: 140, carbsGoal: 210, fatGoal: 65, waterGoal: 2500, startWeight: 70, goalWeight: 65, theme: 'dark', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 3, gymWaterBonus: 500, sex: 'M', age: 25, heightCm: 172, activityLevel: 'moderate', goalType: 'recomp', gymGoal: 'hipertrofia', gymLevel: 'Principiante', gymMinutes: 60, gymEquipment: 'Gimnasio completo', gymNotes: '', dietPrefs: [], dietNotes: '', onboardingDone: false }
 ];
 
 export const MEAL_SLOTS = [
