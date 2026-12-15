@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=11.0" />
+  <link rel="stylesheet" href="./css/styles.css?v=12.0" />
   <title>NutriPlan Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -104,6 +104,9 @@
           </button>
         </nav>
         <div class="pt-4 border-t border-[var(--border)] space-y-1.5">
+          <button onclick="window.app.openGymDirect()" class="pressable w-full py-2.5 px-3.5 rounded-xl bg-amber-500/12 border border-amber-500/25 text-amber-400 text-xs font-bold text-left flex items-center gap-2">
+            <span>🏋️</span> Abrir Rutina Gym
+          </button>
           <button onclick="window.app.openDayCloserModal()" class="pressable w-full py-2.5 px-3.5 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-400 text-xs font-bold text-left flex items-center gap-2">
             <span>🌙</span> ¿Qué ceno hoy? (IA)
           </button>
@@ -267,6 +270,28 @@
                     <button onclick="window.app.addWater(-250)" class="pressable py-2.5 rounded-xl card-soft text-muted text-xs sm:text-sm font-bold">−250 ml</button>
                   </div>
                 </div>
+
+                <!-- Tarjeta Inteligente Gym + Nutrición -->
+                <div class="card p-4 space-y-3 stagger-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center text-base shrink-0">🏋️</span>
+                      <div class="min-w-0">
+                        <div class="text-sm font-extrabold text-main leading-tight">Gym del Día</div>
+                        <div id="gymWeekBadgeHoy" class="text-[11px] text-muted tabular-nums">Esta semana: 0 / 4 sesiones</div>
+                      </div>
+                    </div>
+                    <button type="button" id="hoyGymToggle" onclick="window.app.toggleHabit('entreno')" class="toggle-pill" aria-label="Día de entreno"></button>
+                  </div>
+                  <div id="gymDayBonusPill" class="hidden px-3 py-1.5 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-[11px] font-bold text-emerald-400">
+                    🔥 Día de entreno activo: +500 ml agua · prioridad proteína (sin inflar calorías)
+                  </div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <button onclick="window.app.openGymDirect()" class="pressable py-2 px-2 rounded-xl btn-primary text-[11px] font-bold">🏋️ Entrenar</button>
+                    <button id="hoyCreatinaBtn" onclick="window.app.toggleCreatina()" class="pressable py-2 px-2 rounded-xl card-soft text-muted text-[11px] font-bold">⚡ Creatina</button>
+                    <button onclick="window.app.openPreWorkoutModal()" class="pressable py-2 px-2 rounded-xl card-soft text-amber-400 text-[11px] font-bold">🍌 Pre-entreno</button>
+                  </div>
+                </div>
               </div>
 
               <!-- COLUMNA DERECHA: 4 BLOQUES DE COMIDA + HÁBITOS + ASISTENTES IA -->
@@ -401,14 +426,62 @@
           <!-- TAB 5: SÚPER ($ + TICKET IA), PESO Y ESTUDIOS (FOTO LAB IA) -->
           <section id="tab-progreso" class="tab-view space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="card p-1 grid grid-cols-3 gap-1 sm:w-96">
-                <button id="subBtn-super" onclick="window.app.switchSubTab('super')" class="pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold btn-primary">Súper ($)</button>
-                <button id="subBtn-peso" onclick="window.app.switchSubTab('peso')" class="pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold text-muted">Peso y Gráfica</button>
-                <button id="subBtn-labs" onclick="window.app.switchSubTab('labs')" class="pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold text-muted">Estudios</button>
+              <div class="card p-1 grid grid-cols-4 gap-1 sm:w-[440px]">
+                <button id="subBtn-gym" onclick="window.app.switchSubTab('gym')" class="pressable py-2.5 rounded-xl text-[11px] sm:text-xs font-bold text-muted">🏋️ Gym</button>
+                <button id="subBtn-super" onclick="window.app.switchSubTab('super')" class="pressable py-2.5 rounded-xl text-[11px] sm:text-xs font-bold btn-primary">Súper ($)</button>
+                <button id="subBtn-peso" onclick="window.app.switchSubTab('peso')" class="pressable py-2.5 rounded-xl text-[11px] sm:text-xs font-bold text-muted">Peso</button>
+                <button id="subBtn-labs" onclick="window.app.switchSubTab('labs')" class="pressable py-2.5 rounded-xl text-[11px] sm:text-xs font-bold text-muted">Estudios</button>
               </div>
               <button onclick="window.app.printDoctorReport()" class="pressable px-4 py-3 rounded-2xl card-soft text-main font-bold text-xs sm:text-sm">
                 📄 Imprimir / PDF para el Doctor
               </button>
+            </div>
+
+            <!-- SUB-TAB GYM: BITÁCORA MINIMALISTA + TEMPORIZADOR + IA -->
+            <div id="sub-gym" class="hidden space-y-4">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <div class="lg:col-span-4 space-y-3">
+                  <!-- Asistencia Semanal + Controles -->
+                  <div class="card p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                      <div>
+                        <p class="text-xs text-muted font-semibold">Constancia esta semana</p>
+                        <p id="gymWeeklyCountBig" class="text-2xl font-extrabold text-emerald-400 tabular-nums leading-tight mt-0.5">0 / 4</p>
+                      </div>
+                      <button id="gymWakeLockBtn" onclick="window.app.toggleWakeLock()" class="pressable px-3 py-2 rounded-xl card-soft text-[11px] font-bold text-muted">🔆 Pantalla</button>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-500/15 rounded-full overflow-hidden">
+                      <div id="gymWeeklyBar" class="h-full btn-primary transition-all duration-500 rounded-full" style="width: 0%"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button onclick="window.app.openGymAiModal()" class="pressable py-2.5 px-3 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-400 text-xs font-bold">✨ Rutina IA</button>
+                      <button onclick="window.app.startRestTimer(90)" class="pressable py-2.5 px-3 rounded-xl card-soft text-sky-400 text-xs font-bold">⏱️ Descanso 90s</button>
+                    </div>
+                  </div>
+
+                  <!-- Historial Reciente de Gym -->
+                  <div class="space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-muted px-1">Sesiones Recientes</h3>
+                    <div id="gymHistoryList" class="space-y-2"></div>
+                  </div>
+                </div>
+
+                <!-- Columna Activa: Día de Rutina + Ejercicios + Series -->
+                <div class="lg:col-span-8 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <div id="gymDayTabs" class="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar flex-1"></div>
+                    <button onclick="window.app.openGymAddExModal()" class="pressable px-3 py-2 rounded-xl card-soft text-emerald-400 text-xs font-bold shrink-0">+ Ejercicio</button>
+                  </div>
+                  <div id="gymDayFocusHeader" class="card-soft px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"></div>
+                  <div id="gymExercisesList" class="space-y-3"></div>
+                  <div class="card p-4 space-y-3">
+                    <input id="gymSessionNotes" type="text" placeholder="Notas opcionales de la sesión (ej. subí peso en prensa)..." class="w-full px-3.5 py-2.5 text-sm" />
+                    <button onclick="window.app.finishGymSession()" class="pressable w-full btn-emerald font-bold text-sm py-3.5 rounded-2xl">
+                      ✅ Finalizar y Guardar Entreno
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div id="sub-super" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -433,9 +506,14 @@
 
                   <!-- Escanear Ticket del Súper con IA -->
                   <input id="receiptInput" type="file" accept="image/*" class="hidden" onchange="window.app.handleReceiptImage(event)" />
-                  <button id="scanReceiptBtn" onclick="document.getElementById('receiptInput').click()" class="pressable w-full py-2.5 rounded-xl bg-sky-500/12 border border-sky-500/25 text-sky-400 text-xs font-bold">
-                    🧾 Escanear ticket del súper con IA (actualiza precios)
-                  </button>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button id="scanReceiptBtn" onclick="document.getElementById('receiptInput').click()" class="pressable w-full py-2.5 rounded-xl bg-sky-500/12 border border-sky-500/25 text-sky-400 text-xs font-bold">
+                      🧾 Escanear ticket IA
+                    </button>
+                    <button onclick="window.app.shareShoppingWhatsApp()" class="pressable w-full py-2.5 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-400 text-xs font-bold">
+                      📲 Mandar por WhatsApp
+                    </button>
+                  </div>
                 </div>
 
                 <div class="card p-4 space-y-3">
@@ -462,6 +540,7 @@
                     <div class="text-right"><p class="text-xs text-muted">Peso Actual</p><p id="currentWeightDisplay" class="text-2xl font-extrabold text-emerald-400 tabular-nums">98.0 kg</p></div>
                   </div>
                   <div class="w-full h-3 bg-slate-500/15 rounded-full overflow-hidden"><div id="weightBar" class="h-full btn-primary transition-all duration-500 rounded-full"></div></div>
+                  <div id="gymWeightInsight" class="card-soft p-3 text-xs text-muted leading-relaxed"></div>
                 </div>
 
                 <div class="card p-5 space-y-3">
@@ -800,7 +879,11 @@
         <div><label class="text-xs text-muted block mb-1">Meta Calorías</label><input id="profKcal" type="number" class="w-full px-3 py-2.5" /></div>
         <div><label class="text-xs text-muted block mb-1">Meta Agua (ml)</label><input id="profWater" type="number" class="w-full px-3 py-2.5" /></div>
       </div>
-      <div><label class="text-xs text-muted block mb-1">Meta Peso (kg)</label><input id="profGoalWeight" type="number" step="0.5" class="w-full px-3 py-2.5" /></div>
+      <div class="grid grid-cols-3 gap-2">
+        <div><label class="text-[11px] text-muted block mb-1">Meta Peso (kg)</label><input id="profGoalWeight" type="number" step="0.5" class="w-full px-2.5 py-2.5" /></div>
+        <div><label class="text-[11px] text-muted block mb-1">Gym días/sem</label><input id="profGymGoal" type="number" min="1" max="7" class="w-full px-2.5 py-2.5" /></div>
+        <div><label class="text-[11px] text-muted block mb-1">Agua +Gym (ml)</label><input id="profGymWater" type="number" step="100" min="0" class="w-full px-2.5 py-2.5" /></div>
+      </div>
 
       <!-- NOTIFICACIONES (TELEGRAM INTELIGENTE + CALENDARIO .ICS) -->
       <div class="pt-3 border-t border-[var(--border)] space-y-2.5">
@@ -816,13 +899,123 @@
 
       <div class="pt-2 border-t border-[var(--border)]"><label class="text-xs text-muted block mb-1">URL Google Apps Script (/exec)</label><input id="gasUrlInput" type="url" class="w-full px-3 py-2.5" /></div>
       <button onclick="window.app.saveSettings()" class="pressable w-full btn-primary py-3.5 rounded-2xl text-sm font-bold">Guardar Cambios</button>
-      <p class="text-[11px] text-center text-muted pt-1">NutriPlan Pro · v11.0</p>
+      <p class="text-[11px] text-center text-muted pt-1">NutriPlan Pro · v12.0</p>
+    </div>
+  </div>
+
+
+  <!-- BARRA FLOTANTE TEMPORIZADOR DE DESCANSO -->
+  <div id="restTimerBar" class="hidden rest-timer-bar">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="text-base">⏱️</span>
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Descanso</div>
+          <div id="restTimerDisplay" class="text-xl font-extrabold text-main tabular-nums leading-none">01:30</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="window.app.startRestTimer(60)" class="pressable px-2 py-1.5 rounded-lg card-soft text-[11px] font-bold text-muted">60s</button>
+        <button onclick="window.app.startRestTimer(90)" class="pressable px-2 py-1.5 rounded-lg card-soft text-[11px] font-bold text-muted">90s</button>
+        <button onclick="window.app.startRestTimer(120)" class="pressable px-2 py-1.5 rounded-lg card-soft text-[11px] font-bold text-muted">120s</button>
+        <button onclick="window.app.addRestSeconds(15)" class="pressable px-2.5 py-1.5 rounded-lg btn-primary text-[11px] font-bold">+15s</button>
+        <button onclick="window.app.stopRestTimer()" class="pressable w-7 h-7 rounded-full card-soft text-xs font-bold text-muted">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL "🔄 MÁQUINA OCUPADA" (SUSTITUTOS INSTANTÁNEOS + IA) -->
+  <div id="gymSwapModal" class="hidden modal-backdrop" onclick="if(event.target===this) window.app.closeGymSwapModal()">
+    <div class="modal-panel space-y-4">
+      <div class="flex justify-between items-center">
+        <div>
+          <h2 class="text-lg font-extrabold text-main">🔄 Máquina Ocupada</h2>
+          <p id="gymSwapSub" class="text-xs text-muted">Sustitutos inmediatos para el mismo músculo</p>
+        </div>
+        <button onclick="window.app.closeGymSwapModal()" class="pressable w-8 h-8 rounded-full card-soft text-main text-sm font-bold">✕</button>
+      </div>
+      <div id="gymSwapList" class="space-y-2"></div>
+      <button id="gymSwapAiBtn" onclick="window.app.fetchAiExerciseSwaps()" class="pressable w-full py-3 rounded-xl card-soft text-sky-400 text-xs font-bold border border-sky-500/25">
+        ✨ Pedir más alternativas a la IA
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL ARMADOR DE RUTINA CON IA -->
+  <div id="gymAiModal" class="hidden modal-backdrop" onclick="if(event.target===this) window.app.closeGymAiModal()">
+    <div class="modal-panel space-y-4">
+      <div class="flex justify-between items-center">
+        <div>
+          <h2 class="text-lg font-extrabold text-main">✨ Armador de Rutina IA</h2>
+          <p class="text-xs text-muted">Genera tu rutina y guárdala directo en tu bitácora</p>
+        </div>
+        <button onclick="window.app.closeGymAiModal()" class="pressable w-8 h-8 rounded-full card-soft text-main text-sm font-bold">✕</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="text-xs text-muted block mb-1">Días por semana</label>
+          <select id="gymAiDays" class="w-full px-3 py-2.5"><option value="3">3 días</option><option value="4" selected>4 días</option><option value="5">5 días</option></select>
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">Tiempo por sesión</label>
+          <select id="gymAiMins" class="w-full px-3 py-2.5"><option value="45">45 min</option><option value="60" selected>60 min</option><option value="75">75 min</option></select>
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">Nivel</label>
+          <select id="gymAiLevel" class="w-full px-3 py-2.5"><option value="Principiante" selected>Principiante</option><option value="Intermedio">Intermedio</option></select>
+        </div>
+        <div>
+          <label class="text-xs text-muted block mb-1">Equipo</label>
+          <select id="gymAiEquip" class="w-full px-3 py-2.5"><option value="Gimnasio completo" selected>Gimnasio completo</option><option value="Solo mancuernas y banca">Solo mancuernas</option></select>
+        </div>
+      </div>
+      <input id="gymAiNotes" type="text" placeholder="Opcional: ej. cuidar rodillas, priorizar espalda y brazos..." class="w-full px-3.5 py-2.5 text-sm" />
+      <button id="gymAiGenBtn" onclick="window.app.runGymRoutineAI()" class="pressable w-full btn-primary py-3.5 rounded-2xl text-sm font-bold">✨ Generar Mi Rutina</button>
+      <div id="gymAiResult" class="hidden space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- MODAL AGREGAR EJERCICIO A LA RUTINA -->
+  <div id="gymAddExModal" class="hidden modal-backdrop" onclick="if(event.target===this) window.app.closeGymAddExModal()">
+    <div class="modal-panel space-y-4">
+      <div class="flex justify-between items-center">
+        <h2 class="text-lg font-extrabold text-main">+ Nuevo Ejercicio</h2>
+        <button onclick="window.app.closeGymAddExModal()" class="pressable w-8 h-8 rounded-full card-soft text-main text-sm font-bold">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div><label class="text-xs text-muted block mb-1">Nombre del ejercicio</label><input id="newExName" type="text" placeholder="Ej. Prensa de piernas inclinada" class="w-full px-3.5 py-2.5" /></div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-xs text-muted block mb-1">Músculo</label>
+            <select id="newExMuscle" class="w-full px-2.5 py-2.5">
+              <option>Pecho</option><option>Espalda</option><option>Pierna</option><option>Hombro</option><option>Bíceps</option><option>Tríceps</option><option>Core</option><option>Cardio</option>
+            </select>
+          </div>
+          <div><label class="text-xs text-muted block mb-1">Series</label><input id="newExSets" type="number" min="1" max="8" value="3" class="w-full px-2.5 py-2.5" /></div>
+          <div><label class="text-xs text-muted block mb-1">Reps meta</label><input id="newExReps" type="text" value="10-12" class="w-full px-2.5 py-2.5" /></div>
+        </div>
+        <button onclick="window.app.confirmAddGymExercise()" class="pressable w-full btn-emerald py-3 rounded-2xl text-sm font-bold">Agregar a este día</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL SNACKS PRE-ENTRENO RÁPIDOS -->
+  <div id="preWorkoutModal" class="hidden modal-backdrop" onclick="if(event.target===this) window.app.closePreWorkoutModal()">
+    <div class="modal-panel space-y-4">
+      <div class="flex justify-between items-center">
+        <div>
+          <h2 class="text-lg font-extrabold text-main">🍌 Snacks Pre-Entreno</h2>
+          <p class="text-xs text-muted">Energía ligera 30–45 min antes de entrenar (1 toque)</p>
+        </div>
+        <button onclick="window.app.closePreWorkoutModal()" class="pressable w-8 h-8 rounded-full card-soft text-main text-sm font-bold">✕</button>
+      </div>
+      <div id="preWorkoutList" class="space-y-2"></div>
     </div>
   </div>
 
   <div id="doctorPrintView"></div>
   <div id="toast" class="toast-pill"></div>
 
-  <script type="module" src="./js/app.js?v=11.0"></script>
+  <script type="module" src="./js/app.js?v=12.0"></script>
 </body>
 </html>

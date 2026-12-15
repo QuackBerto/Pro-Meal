@@ -537,3 +537,54 @@ input:focus, textarea:focus, select:focus {
   transition: transform 0.2s var(--ease-spring);
 }
 .toggle-pill.on::after { transform: translateX(20px); }
+
+/* === MÓDULO GYM & TEMPORIZADOR DE DESCANSO === */
+.rest-timer-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--sab) + 74px);
+  z-index: 55;
+  width: calc(100% - 24px);
+  max-width: 440px;
+  background: rgba(16, 20, 30, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 20px;
+  padding: 10px 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  animation: sheetUp 0.24s var(--ease-spring);
+}
+[data-theme="light"] .rest-timer-bar {
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+}
+@media (min-width: 1024px) {
+  .rest-timer-bar {
+    bottom: 24px;
+    left: calc(50% + 130px);
+  }
+}
+
+.gym-set-done {
+  background: rgba(16, 185, 129, 0.12) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+.gym-num-input {
+  text-align: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  padding: 8px 6px !important;
+  border-radius: 12px !important;
+}
+
+.pr-pill {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(251, 191, 36, 0.12));
+  border: 1px solid rgba(245, 158, 11, 0.38);
+  color: #FBBF24;
+}
+[data-theme="light"] .pr-pill {
+  color: #B45309;
+}

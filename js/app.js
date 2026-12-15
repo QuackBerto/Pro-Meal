@@ -1,6 +1,7 @@
 import { DEFAULT_GAS_URL, DEFAULT_USERS, MEAL_SLOTS, HABITS, DEFAULT_COMBOS, RESCUE_GUIDES, CATEGORY_THEME, BASE_SHOPPING_CATALOG, RECIPES, SEMAFORO, LAB_REFS } from './data.js';
 import { FOODS_DB, FOOD_CATEGORIES, findFoodById, searchFoods, computeFoodMacros } from './foods.js';
 import { renderLineChart, renderWeeklyCalorieBars } from './charts.js';
+import { DEFAULT_GYM_ROUTINE, PRE_WORKOUT_SNACKS, getLocalSwapsForExercise, getLastPerformance, getExercisePR, detectSessionPRs, getWeeklyGymCount, playRestTimerBeep } from './gym.js';
 
 function loadDefaultShopping() {
   return BASE_SHOPPING_CATALOG.map(item => ({ ...item, checked: false }));
@@ -14,7 +15,7 @@ function loadMergedUsers() {
   DEFAULT_USERS.forEach(du => {
     if (!byId[du.id]) saved.push({ ...du });
   });
-  return saved.map(u => ({ simpleMode: false, telegramChatId: '', ...u }));
+  return saved.map(u => ({ simpleMode: false, telegramChatId: '', gymWeeklyGoal: 4, gymWaterBonus: 500, ...u }));
 }
 
 function getLocalDateStr(offsetDays = 0) {
@@ -44,7 +45,7 @@ function getShortDayLetter(dateStr) {
 }
 
 function emptyHoyFor(dateStr) {
-  return { fecha: dateStr, agua: 0, fibra: false, caminata: false, entreno: false, ceroAzucar: false };
+  return { fecha: dateStr, agua: 0, fibra: false, caminata: false, entreno: false, ceroAzucar: false, creatina: false };
 }
 
 function triggerPop(elId) {
@@ -139,6 +140,15 @@ const state = {
   pendingWrites: 0,
   prefetchMap: {},
   offlineQueue: JSON.parse(localStorage.getItem('nutri_offline_queue_v1') || '[]'),
+  gymRoutine: [],
+  gymLogs: [],
+  activeGymDayIdx: 0,
+  gymDraft: {},
+  gymSwapTarget: null,
+  pendingAiGymRoutine: null,
+  restTimerSec: 0,
+  restTimerInterval: null,
+  wakeLockSentinel: null,
   dirtyTabs: { hoy: true, recetas: true, scanner: true, semaforo: true, progreso: true }
 };
 
@@ -146,13 +156,20 @@ function uKey(suffix, uid) { return `nutri_${uid || state.currentUserId}_${suffi
 function getCurrentUser() { return state.users.find(u => u.id === state.currentUserId) || state.users[0]; }
 function getAllRecipes() { return [...state.customRecipes, ...RECIPES]; }
 
+function getEffectiveWaterGoal(u) {
+  const base = Number(u?.waterGoal) || 3000;
+  const bonus = state.hoy?.entreno ? (u?.gymWaterBonus !== undefined ? Number(u.gymWaterBonus) : 500) : 0;
+  return base + bonus;
+}
+
 function getMacroGoals(u) {
   const kcal = Number(u?.kcalGoal) || 2000;
+  const isGymDay = Boolean(state.hoy?.entreno);
   return {
     kcal,
-    prot: Math.round((kcal * 0.28) / 4),
-    carbs: Math.round((kcal * 0.44) / 4),
-    fat: Math.round((kcal * 0.28) / 9)
+    prot: Math.round((kcal * (isGymDay ? 0.32 : 0.28)) / 4),
+    carbs: Math.round((kcal * (isGymDay ? 0.42 : 0.44)) / 4),
+    fat: Math.round((kcal * (isGymDay ? 0.26 : 0.28)) / 9)
   };
 }
 
@@ -377,6 +394,7 @@ function renderActiveTabIfNeeded(force) {
   } else if (tab === 'semaforo') {
     renderSemaforo();
   } else if (tab === 'progreso') {
+    renderGym();
     renderShopping();
     renderProgress();
     renderLabs();
@@ -453,7 +471,7 @@ function pushNavState(info) {
 }
 
 function closeAllModalsSilent() {
-  const modalIds = ['recipeDetailModal', 'mealSheet', 'editMealModal', 'dayCloserModal', 'eatingOutModal', 'batchPlanModal', 'rescueModal', 'chefModal', 'settingsModal'];
+  const modalIds = ['recipeDetailModal', 'mealSheet', 'editMealModal', 'dayCloserModal', 'eatingOutModal', 'batchPlanModal', 'rescueModal', 'chefModal', 'settingsModal', 'gymSwapModal', 'gymAiModal', 'gymAddExModal', 'preWorkoutModal'];
   let closedAny = false;
   modalIds.forEach(id => {
     const el = document.getElementById(id);
@@ -639,6 +657,11 @@ function loadUserLocalData() {
   state.progreso = JSON.parse(localStorage.getItem(uKey('progreso')) || '[]');
   state.escaneos = JSON.parse(localStorage.getItem(uKey('escaneos')) || '[]');
   state.labs = JSON.parse(localStorage.getItem(uKey('labs')) || '[]');
+  const savedRoutine = JSON.parse(localStorage.getItem(uKey('gym_routine')) || 'null');
+  state.gymRoutine = Array.isArray(savedRoutine) && savedRoutine.length ? savedRoutine : JSON.parse(JSON.stringify(DEFAULT_GYM_ROUTINE));
+  state.gymLogs = JSON.parse(localStorage.getItem(uKey('gym_logs')) || '[]');
+  state.gymDraft = JSON.parse(localStorage.getItem(uKey('gym_draft')) || '{}');
+  state.activeGymDayIdx = 0;
 }
 
 // --- NAVEGACIÓN ---
@@ -659,12 +682,18 @@ function switchTab(tab, title, fromPop) {
 }
 
 function switchSubTab(sub) {
-  ['super', 'peso', 'labs'].forEach(id => {
+  ['gym', 'super', 'peso', 'labs'].forEach(id => {
     document.getElementById('sub-' + id).classList.toggle('hidden', id !== sub);
     const btn = document.getElementById('subBtn-' + id);
-    btn.className = `pressable py-2.5 rounded-xl text-xs sm:text-sm font-bold ${id === sub ? 'btn-primary' : 'text-muted'}`;
+    if (btn) btn.className = `pressable py-2.5 rounded-xl text-[11px] sm:text-xs font-bold ${id === sub ? 'btn-primary' : 'text-muted'}`;
   });
+  if (sub === 'gym') renderGym();
   if (sub === 'peso') renderCharts();
+}
+
+function openGymDirect() {
+  switchTab('progreso', 'Súper y Progreso');
+  switchSubTab('gym');
 }
 
 // =========================================================================
@@ -1639,15 +1668,36 @@ async function handleReceiptImage(e) {
 // --- HOY (AGUA + HÁBITOS) ---
 function renderHoy() {
   const u = getCurrentUser();
-  const goalWater = u.waterGoal || 3000;
+  const goalWater = getEffectiveWaterGoal(u);
   const agua = Number(state.hoy.agua) || 0;
   const pct = Math.min(100, Math.round((agua / goalWater) * 100));
   const glasses = Math.round(agua / 250);
+  const isGymDay = Boolean(state.hoy.entreno);
+  const bonusMl = u.gymWaterBonus !== undefined ? Number(u.gymWaterBonus) : 500;
 
   document.getElementById('waterLiters').textContent = (agua / 1000).toFixed(2) + ' L';
   document.getElementById('waterPctLabel').textContent = pct + '%';
-  document.getElementById('waterGoalLabel').textContent = `Meta: ${(goalWater / 1000).toFixed(1)} L · ${glasses} ${glasses === 1 ? 'vaso' : 'vasos'}`;
+  document.getElementById('waterGoalLabel').textContent = `Meta: ${(goalWater / 1000).toFixed(1)} L${isGymDay && bonusMl > 0 ? ` (+${bonusMl}ml gym)` : ''} · ${glasses} ${glasses === 1 ? 'vaso' : 'vasos'}`;
   document.getElementById('waterBar').style.width = pct + '%';
+
+  // Tarjeta inteligente Gym del Día en Hoy
+  const weekGoal = Number(u.gymWeeklyGoal) || 4;
+  const weekDone = getWeeklyGymCount(state.diarioHist, state.gymLogs);
+  const wbEl = document.getElementById('gymWeekBadgeHoy');
+  if (wbEl) wbEl.textContent = `Esta semana: ${weekDone} / ${weekGoal} sesiones`;
+  const toggleEl = document.getElementById('hoyGymToggle');
+  if (toggleEl) toggleEl.classList.toggle('on', isGymDay);
+  const bonusPill = document.getElementById('gymDayBonusPill');
+  if (bonusPill) {
+    bonusPill.classList.toggle('hidden', !isGymDay);
+    bonusPill.textContent = `🔥 Día de entreno activo: +${bonusMl} ml agua · prioridad proteína (sin inflar calorías)`;
+  }
+  const crBtn = document.getElementById('hoyCreatinaBtn');
+  if (crBtn) {
+    const crOn = Boolean(state.hoy.creatina);
+    crBtn.className = `pressable py-2 px-2 rounded-xl text-[11px] font-bold ${crOn ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/35' : 'card-soft text-muted'}`;
+    crBtn.textContent = crOn ? '⚡ Creatina ✓' : '⚡ Creatina';
+  }
 
   let doneCount = 0;
   document.getElementById('habitsList').innerHTML = HABITS.map(h => {
@@ -1675,7 +1725,20 @@ function addWater(ml) {
   saveHoy();
   triggerPop('waterLiters');
 }
-function toggleHabit(key) { state.hoy[key] = !state.hoy[key]; saveHoy(); }
+function toggleHabit(key) {
+  state.hoy[key] = !state.hoy[key];
+  saveHoy();
+  if (key === 'entreno') {
+    renderMeals();
+    toast(state.hoy.entreno ? 'Día de entreno activado: +agua y foco en proteína 🏋️' : 'Día de descanso activo');
+  }
+}
+
+function toggleCreatina() {
+  state.hoy.creatina = !state.hoy.creatina;
+  saveHoy();
+  toast(state.hoy.creatina ? 'Creatina registrada hoy ⚡' : 'Creatina desmarcada');
+}
 
 function flushPendingHoyNow(useKeepalive) {
   clearTimeout(state.hoySyncTimer);
@@ -1737,7 +1800,7 @@ async function generateWeeklyReport() {
   try {
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'weeklyReport', userId: state.currentUserId, userProfile: getCurrentUser(), diarioHist: state.diarioHist, mealsSummary, progreso: state.progreso, labs: state.labs })
+      body: JSON.stringify({ action: 'weeklyReport', userId: state.currentUserId, userProfile: getCurrentUser(), diarioHist: state.diarioHist, mealsSummary, progreso: state.progreso, labs: state.labs, gymLogs: state.gymLogs })
     });
     const data = await res.json();
     if (data.status !== 'ok') throw new Error(data.message);
@@ -2394,6 +2457,20 @@ function renderProgress() {
       <div class="min-w-0"><div class="text-sm font-bold text-main tabular-nums">${p.peso} kg ${p.cintura ? `<span class="text-xs font-normal text-muted">· Cintura ${p.cintura} cm</span>` : ''}</div>${p.notas ? `<div class="text-xs text-muted mt-0.5 truncate">${escapeHtml(p.notas)}</div>` : ''}</div>
       <div class="flex items-center gap-2 shrink-0"><span class="text-xs text-muted tabular-nums">${p.fecha}</span><button onclick="window.app.deleteWeight(${idx})" class="pressable w-7 h-7 rounded-lg card-soft text-muted hover:text-rose-400 flex items-center justify-center text-xs">✕</button></div>
     </div>`).join('');
+  const insEl = document.getElementById('gymWeightInsight');
+  if (insEl) {
+    const weekDone = getWeeklyGymCount(state.diarioHist, state.gymLogs);
+    const weekGoal = Number(u.gymWeeklyGoal) || 4;
+    const withWaist = state.progreso.filter(p => p.cintura);
+    let waistMsg = 'Registra tu cintura cada 1-2 semanas: con pesas, la cintura baja incluso cuando la báscula retiene agua muscular.';
+    if (withWaist.length >= 2) {
+      const diffW = (withWaist[0].cintura - withWaist[withWaist.length - 1].cintura).toFixed(1);
+      waistMsg = diffW <= 0
+        ? `Cintura: <strong class="text-emerald-400">${diffW} cm</strong> desde tu primer registro. Excelente señal de pérdida de grasa.`
+        : `Cintura actual: <strong>${withWaist[0].cintura} cm</strong> (${diffW > 0 ? '+' : ''}${diffW} cm). Mantén tu déficit y proteína.`;
+    }
+    insEl.innerHTML = `<strong class="text-main">🏋️ Gym esta semana: ${weekDone}/${weekGoal}</strong> · ${waistMsg}`;
+  }
   renderCharts();
 }
 
@@ -2512,6 +2589,8 @@ function openSettings() {
   document.getElementById('profKcal').value = u.kcalGoal;
   document.getElementById('profWater').value = u.waterGoal;
   document.getElementById('profGoalWeight').value = u.goalWeight;
+  document.getElementById('profGymGoal').value = u.gymWeeklyGoal || 4;
+  document.getElementById('profGymWater').value = u.gymWaterBonus !== undefined ? u.gymWaterBonus : 500;
   document.getElementById('profTheme').value = u.theme || 'dark';
   document.getElementById('profTelegramChatId').value = u.telegramChatId || '';
   const fs = u.fontSize || 'compact';
@@ -2535,6 +2614,8 @@ async function saveSettings() {
   u.kcalGoal = Number(document.getElementById('profKcal').value) || 2000;
   u.waterGoal = Number(document.getElementById('profWater').value) || 3000;
   u.goalWeight = Number(document.getElementById('profGoalWeight').value) || u.goalWeight;
+  u.gymWeeklyGoal = Math.max(1, Math.min(7, Number(document.getElementById('profGymGoal').value) || 4));
+  u.gymWaterBonus = Math.max(0, Number(document.getElementById('profGymWater').value) || 0);
   u.theme = document.getElementById('profTheme').value;
   u.fontSize = document.getElementById('profFont').value || 'compact';
   u.telegramChatId = document.getElementById('profTelegramChatId').value.trim();
@@ -2665,6 +2746,14 @@ async function syncFromServer(force) {
       state.escaneos = data.escaneos || [];
       if (data.customRecipes) state.customRecipes = data.customRecipes;
       if (data.labs) state.labs = data.labs;
+      if (Array.isArray(data.gymRoutine) && data.gymRoutine.length) {
+        state.gymRoutine = data.gymRoutine;
+        localStorage.setItem(uKey('gym_routine'), JSON.stringify(state.gymRoutine));
+      }
+      if (Array.isArray(data.gymLogs)) {
+        state.gymLogs = data.gymLogs;
+        localStorage.setItem(uKey('gym_logs'), JSON.stringify(state.gymLogs));
+      }
       if (data.shoppingState && Array.isArray(data.shoppingState.items)) {
         state.shoppingItems = data.shoppingState.items;
         if (data.shoppingState.budget) state.superBudget = Number(data.shoppingState.budget);
@@ -2719,6 +2808,534 @@ window.addEventListener('focus', autoSyncSafe);
 window.addEventListener('online', autoSyncSafe);
 setInterval(autoSyncSafe, 25000);
 
+
+// =========================================================================
+// MÓDULO GYM MINIMALISTA: BITÁCORA, MEMORIA "ÚLTIMA VEZ", PRs, TEMPORIZADOR,
+// "MÁQUINA OCUPADA", RUTINA IA, PRE-ENTRENO, WAKE LOCK Y WHATSAPP SÚPER
+// =========================================================================
+function ensureDayDraft(day) {
+  if (!day) return [];
+  if (!state.gymDraft[day.id]) {
+    state.gymDraft[day.id] = {};
+  }
+  day.exercises.forEach(ex => {
+    if (!Array.isArray(state.gymDraft[day.id][ex.id])) {
+      const last = getLastPerformance(state.gymLogs, ex.name);
+      const numSets = Math.max(1, Number(ex.sets) || 3);
+      const setsArr = [];
+      for (let i = 0; i < numSets; i++) {
+        const prevSet = last && last.sets && last.sets[i] ? last.sets[i] : (last ? { weight: last.weight, reps: last.reps } : null);
+        setsArr.push({
+          weight: prevSet && prevSet.weight ? String(prevSet.weight) : '',
+          reps: prevSet && prevSet.reps ? String(prevSet.reps) : '',
+          done: false
+        });
+      }
+      state.gymDraft[day.id][ex.id] = setsArr;
+    }
+  });
+  return state.gymDraft[day.id];
+}
+
+function saveGymDraftLocal() {
+  if (state.currentUserId) localStorage.setItem(uKey('gym_draft'), JSON.stringify(state.gymDraft));
+}
+
+function selectGymDay(idx) {
+  state.activeGymDayIdx = Math.max(0, Math.min(state.gymRoutine.length - 1, idx));
+  renderGym();
+}
+
+function renderGym() {
+  const u = getCurrentUser();
+  const weekGoal = Number(u.gymWeeklyGoal) || 4;
+  const weekDone = getWeeklyGymCount(state.diarioHist, state.gymLogs);
+  const wBig = document.getElementById('gymWeeklyCountBig');
+  if (wBig) wBig.textContent = `${weekDone} / ${weekGoal}`;
+  const wBar = document.getElementById('gymWeeklyBar');
+  if (wBar) wBar.style.width = Math.min(100, Math.round((weekDone / Math.max(1, weekGoal)) * 100)) + '%';
+
+  if (!state.gymRoutine.length) {
+    state.gymRoutine = JSON.parse(JSON.stringify(DEFAULT_GYM_ROUTINE));
+  }
+  if (state.activeGymDayIdx >= state.gymRoutine.length) state.activeGymDayIdx = 0;
+  const day = state.gymRoutine[state.activeGymDayIdx];
+  const dayDraft = ensureDayDraft(day);
+
+  // Tabs de días
+  const tabsEl = document.getElementById('gymDayTabs');
+  if (tabsEl) {
+    tabsEl.innerHTML = state.gymRoutine.map((d, i) => `
+      <button type="button" onclick="window.app.selectGymDay(${i})" class="pressable px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 ${i === state.activeGymDayIdx ? 'btn-primary' : 'card text-muted'}">${escapeHtml(d.name)}</button>
+    `).join('');
+  }
+
+  const focusEl = document.getElementById('gymDayFocusHeader');
+  if (focusEl && day) {
+    focusEl.innerHTML = `
+      <div class="min-w-0"><strong class="text-main">${escapeHtml(day.name)}</strong> · <span class="text-muted">${escapeHtml(day.focus || '')}</span></div>
+      <span class="text-[11px] font-bold text-emerald-400 shrink-0">${day.exercises.length} ejercicios</span>`;
+  }
+
+  // Lista de ejercicios con "Última vez", PR y series 1 mano
+  const listEl = document.getElementById('gymExercisesList');
+  if (listEl && day) {
+    listEl.innerHTML = day.exercises.map((ex, exIdx) => {
+      const last = getLastPerformance(state.gymLogs, ex.name);
+      const pr = getExercisePR(state.gymLogs, ex.name);
+      const sets = dayDraft[ex.id] || [];
+      return `
+        <div class="card p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-sm font-extrabold text-main leading-snug">${escapeHtml(ex.name)}</span>
+                <span class="px-2 py-0.5 rounded-full card-soft text-[10px] font-bold text-muted">${escapeHtml(ex.muscle || 'Gym')}</span>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap mt-1 text-[11px]">
+                <span class="text-muted">Meta: <strong class="text-main">${ex.sets} × ${escapeHtml(ex.targetReps || '10-12')}</strong></span>
+                ${last ? `<span class="text-sky-400 font-semibold">Última vez: ${last.weight} kg × ${last.reps}</span>` : '<span class="text-muted">Primera sesión</span>'}
+                ${pr ? `<span class="px-2 py-0.5 rounded-full pr-pill text-[10px] font-bold">🏆 PR: ${pr.weight} kg × ${pr.reps}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="window.app.openGymSwapModal(${exIdx})" class="pressable px-2.5 py-1.5 rounded-xl card-soft text-amber-400 text-[11px] font-bold" title="Máquina ocupada">🔄</button>
+              <button type="button" onclick="window.app.removeGymExercise(${exIdx})" class="pressable w-7 h-7 rounded-xl card-soft text-muted hover:text-rose-400 text-xs" title="Quitar ejercicio">✕</button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="grid grid-cols-12 gap-1.5 text-[10px] font-bold text-muted uppercase px-1 text-center">
+              <div class="col-span-2">Serie</div>
+              <div class="col-span-4">Peso (kg)</div>
+              <div class="col-span-3">Reps</div>
+              <div class="col-span-3">Listo</div>
+            </div>
+            ${sets.map((s, sIdx) => `
+              <div class="grid grid-cols-12 gap-1.5 items-center card-soft p-1.5 transition ${s.done ? 'gym-set-done' : ''}">
+                <div class="col-span-2 text-center text-xs font-extrabold text-muted">${sIdx + 1}</div>
+                <div class="col-span-4">
+                  <input type="number" step="0.5" min="0" inputmode="decimal" placeholder="kg" value="${escapeHtml(s.weight)}" oninput="window.app.updateGymSet('${day.id}','${ex.id}',${sIdx},'weight',this.value)" class="w-full gym-num-input text-sm" />
+                </div>
+                <div class="col-span-3">
+                  <input type="number" step="1" min="0" inputmode="numeric" placeholder="reps" value="${escapeHtml(s.reps)}" oninput="window.app.updateGymSet('${day.id}','${ex.id}',${sIdx},'reps',this.value)" class="w-full gym-num-input text-sm" />
+                </div>
+                <div class="col-span-3 flex items-center justify-center gap-1">
+                  <button type="button" onclick="window.app.toggleGymSetDone('${day.id}','${ex.id}',${sIdx},${Number(ex.restSec) || 90})" class="pressable flex-1 h-9 rounded-xl font-extrabold text-sm flex items-center justify-center ${s.done ? 'bg-emerald-500 text-white' : 'card text-muted'}">✓</button>
+                  ${sets.length > 1 ? `<button type="button" onclick="window.app.removeGymSetRow('${day.id}','${ex.id}',${sIdx})" class="pressable w-6 h-9 rounded-lg text-muted text-[10px]">−</button>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <button type="button" onclick="window.app.addGymSetRow('${day.id}','${ex.id}')" class="pressable w-full py-1.5 rounded-xl card-soft text-[11px] font-bold text-muted hover:text-main">+ Agregar serie</button>
+        </div>`;
+    }).join('');
+  }
+
+  // Historial reciente de sesiones
+  const histEl = document.getElementById('gymHistoryList');
+  if (histEl) {
+    if (!state.gymLogs.length) {
+      histEl.innerHTML = '<p class="text-xs text-muted text-center py-4 card">Aún no guardas entrenamientos.</p>';
+    } else {
+      histEl.innerHTML = state.gymLogs.slice(0, 8).map((g, idx) => `
+        <div class="card p-3.5 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-extrabold text-main truncate">${escapeHtml(g.dayName)}</div>
+              <div class="text-[11px] text-muted tabular-nums">${escapeHtml(g.fecha)} · ${(g.exercises || []).length} ejercicios</div>
+            </div>
+            <button onclick="window.app.deleteGymSession(${idx})" class="pressable w-7 h-7 rounded-lg card-soft text-muted hover:text-rose-400 text-xs shrink-0">✕</button>
+          </div>
+          ${(g.prs || []).length ? `<div class="flex flex-wrap gap-1">${g.prs.map(p => `<span class="px-2 py-0.5 rounded-full pr-pill text-[10px] font-bold">🏆 PR ${escapeHtml(p.name)}: ${p.weight}kg×${p.reps}</span>`).join('')}</div>` : ''}
+          ${g.notes ? `<div class="text-[11px] text-muted">${escapeHtml(g.notes)}</div>` : ''}
+        </div>
+      `).join('');
+    }
+  }
+}
+
+function updateGymSet(dayId, exId, setIdx, field, val) {
+  if (!state.gymDraft[dayId] || !state.gymDraft[dayId][exId]) return;
+  state.gymDraft[dayId][exId][setIdx][field] = val;
+  saveGymDraftLocal();
+}
+
+function toggleGymSetDone(dayId, exId, setIdx, restSec) {
+  if (!state.gymDraft[dayId] || !state.gymDraft[dayId][exId]) return;
+  const s = state.gymDraft[dayId][exId][setIdx];
+  s.done = !s.done;
+  saveGymDraftLocal();
+  renderGym();
+  if (s.done) {
+    startRestTimer(restSec || 90);
+  }
+}
+
+function addGymSetRow(dayId, exId) {
+  if (!state.gymDraft[dayId]) state.gymDraft[dayId] = {};
+  const arr = state.gymDraft[dayId][exId] || [];
+  const prev = arr.length ? arr[arr.length - 1] : { weight: '', reps: '' };
+  arr.push({ weight: prev.weight || '', reps: prev.reps || '', done: false });
+  state.gymDraft[dayId][exId] = arr;
+  saveGymDraftLocal();
+  renderGym();
+}
+
+function removeGymSetRow(dayId, exId, setIdx) {
+  const arr = state.gymDraft[dayId]?.[exId];
+  if (!arr || arr.length <= 1) return;
+  arr.splice(setIdx, 1);
+  saveGymDraftLocal();
+  renderGym();
+}
+
+async function finishGymSession() {
+  const day = state.gymRoutine[state.activeGymDayIdx];
+  if (!day) return;
+  const dayDraft = state.gymDraft[day.id] || {};
+  const completedExercises = [];
+  day.exercises.forEach(ex => {
+    const rawSets = dayDraft[ex.id] || [];
+    const doneOrFilled = rawSets
+      .filter(s => s.done || (Number(s.reps) > 0 && Number(s.weight) >= 0 && (s.reps !== '' || s.weight !== '')))
+      .map(s => ({ weight: Number(s.weight) || 0, reps: Number(s.reps) || 0 }));
+    if (doneOrFilled.length) {
+      completedExercises.push({ name: ex.name, muscle: ex.muscle || '', sets: doneOrFilled });
+    }
+  });
+  if (!completedExercises.length) return toast('Marca al menos 1 serie completada antes de guardar');
+
+  const prs = detectSessionPRs(state.gymLogs, completedExercises);
+  const notes = (document.getElementById('gymSessionNotes')?.value || '').trim();
+  const entry = {
+    id: 'gl_' + Date.now(),
+    fecha: getLocalDateStr(0),
+    dayName: day.name,
+    durationMin: 0,
+    exercises: completedExercises,
+    prs,
+    notes
+  };
+
+  state.gymLogs.unshift(entry);
+  state.gymLogs = state.gymLogs.slice(0, 40);
+  localStorage.setItem(uKey('gym_logs'), JSON.stringify(state.gymLogs));
+
+  // Limpia el borrador de hoy para ese día y apaga temporizador
+  delete state.gymDraft[day.id];
+  saveGymDraftLocal();
+  stopRestTimer();
+  const notesEl = document.getElementById('gymSessionNotes');
+  if (notesEl) notesEl.value = '';
+
+  // Activa automáticamente Día de Entreno en Hoy (+agua y prioridad proteína)
+  if (state.selectedDate === getLocalDateStr(0) && !state.hoy.entreno) {
+    state.hoy.entreno = true;
+    saveHoy();
+    renderMeals();
+  }
+
+  renderGym();
+  renderProgress();
+  toast(prs.length ? `¡Entreno guardado + ${prs.length} nuevo(s) PR! 🏆` : 'Entreno guardado ✓ (+agua activa en Hoy)');
+
+  if (state.gasUrl) {
+    try { await postGas({ action: 'saveGymSession', userId: state.currentUserId, data: entry }); } catch {}
+  }
+}
+
+async function deleteGymSession(idx) {
+  const removed = state.gymLogs[idx];
+  if (!removed || !confirm(`¿Borrar sesión "${removed.dayName}" (${removed.fecha})?`)) return;
+  state.gymLogs.splice(idx, 1);
+  localStorage.setItem(uKey('gym_logs'), JSON.stringify(state.gymLogs));
+  renderGym();
+  renderHoy();
+  if (state.gasUrl) {
+    try { await postGas({ action: 'deleteGymSession', userId: state.currentUserId, data: removed }); } catch {}
+  }
+}
+
+// --- TEMPORIZADOR DE DESCANSO ---
+function updateRestTimerDisplay() {
+  const m = Math.floor(state.restTimerSec / 60);
+  const s = state.restTimerSec % 60;
+  const el = document.getElementById('restTimerDisplay');
+  if (el) el.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function startRestTimer(seconds) {
+  clearInterval(state.restTimerInterval);
+  state.restTimerSec = Math.max(5, Number(seconds) || 90);
+  const bar = document.getElementById('restTimerBar');
+  if (bar) bar.classList.remove('hidden');
+  updateRestTimerDisplay();
+  state.restTimerInterval = setInterval(() => {
+    state.restTimerSec--;
+    if (state.restTimerSec <= 0) {
+      stopRestTimer();
+      playRestTimerBeep();
+      toast('⏱️ ¡Descanso terminado! Siguiente serie 💪');
+    } else {
+      updateRestTimerDisplay();
+    }
+  }, 1000);
+}
+
+function addRestSeconds(sec) {
+  state.restTimerSec = Math.max(5, state.restTimerSec + (Number(sec) || 15));
+  updateRestTimerDisplay();
+}
+
+function stopRestTimer() {
+  clearInterval(state.restTimerInterval);
+  state.restTimerInterval = null;
+  state.restTimerSec = 0;
+  const bar = document.getElementById('restTimerBar');
+  if (bar) bar.classList.add('hidden');
+}
+
+// --- BOTÓN "🔄 MÁQUINA OCUPADA" (SUSTITUTOS LOCALES + IA) ---
+function openGymSwapModal(exIdx) {
+  const day = state.gymRoutine[state.activeGymDayIdx];
+  const ex = day?.exercises?.[exIdx];
+  if (!ex) return;
+  state.gymSwapTarget = { dayIdx: state.activeGymDayIdx, exIdx, ex };
+  document.getElementById('gymSwapSub').textContent = `Sustituto para: ${ex.name} (${ex.muscle || 'Gym'})`;
+  renderGymSwapOptions(getLocalSwapsForExercise(ex));
+  document.getElementById('gymSwapModal').classList.remove('hidden');
+  pushNavState({ modal: 'gymSwap' });
+}
+function closeGymSwapModal() { document.getElementById('gymSwapModal').classList.add('hidden'); state.gymSwapTarget = null; }
+
+function renderGymSwapOptions(swaps) {
+  const box = document.getElementById('gymSwapList');
+  if (!box) return;
+  box.innerHTML = (swaps || []).map(s => `
+    <div class="card-soft p-3 flex items-center justify-between gap-2.5">
+      <div class="min-w-0 flex-1">
+        <div class="text-xs sm:text-sm font-bold text-main">${escapeHtml(s.name)}</div>
+        <div class="text-[11px] text-muted mt-0.5">${escapeHtml(s.tip || '')}</div>
+      </div>
+      <button type="button" onclick="window.app.applyExerciseSwap('${escapeJsStr(s.name)}')" class="pressable px-3 py-2 rounded-xl btn-primary text-xs font-bold shrink-0">Usar hoy</button>
+    </div>
+  `).join('');
+}
+
+function applyExerciseSwap(newName) {
+  const t = state.gymSwapTarget;
+  if (!t) return;
+  const day = state.gymRoutine[t.dayIdx];
+  const ex = day?.exercises?.[t.exIdx];
+  if (!ex) return;
+  ex.name = newName;
+  delete state.gymDraft[day.id]?.[ex.id];
+  saveGymDraftLocal();
+  closeGymSwapModal();
+  renderGym();
+  toast(`Cambiado a: ${newName} 🔄`);
+}
+
+async function fetchAiExerciseSwaps() {
+  const t = state.gymSwapTarget;
+  if (!t || !state.gasUrl) return;
+  const btn = document.getElementById('gymSwapAiBtn');
+  btn.textContent = 'Buscando alternativas con IA...'; btn.disabled = true;
+  try {
+    const res = await fetch(state.gasUrl, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'swapExerciseAI', userId: state.currentUserId, exerciseName: t.ex.name, muscle: t.ex.muscle })
+    });
+    const data = await res.json();
+    if (data.status === 'ok' && Array.isArray(data.swaps) && data.swaps.length) {
+      renderGymSwapOptions(data.swaps);
+    } else {
+      toast('No se encontraron más sustitutos');
+    }
+  } catch { toast('Error consultando la IA'); }
+  finally { btn.textContent = '✨ Pedir más alternativas a la IA'; btn.disabled = false; }
+}
+
+// --- EDITAR EJERCICIOS + ARMADOR DE RUTINA IA ---
+function openGymAddExModal() {
+  document.getElementById('newExName').value = '';
+  document.getElementById('gymAddExModal').classList.remove('hidden');
+  pushNavState({ modal: 'gymAddEx' });
+}
+function closeGymAddExModal() { document.getElementById('gymAddExModal').classList.add('hidden'); }
+
+async function persistGymRoutine() {
+  localStorage.setItem(uKey('gym_routine'), JSON.stringify(state.gymRoutine));
+  if (state.gasUrl) {
+    try { await postGas({ action: 'saveGymRoutine', userId: state.currentUserId, routine: state.gymRoutine }); } catch {}
+  }
+}
+
+async function confirmAddGymExercise() {
+  const name = document.getElementById('newExName').value.trim();
+  const muscle = document.getElementById('newExMuscle').value;
+  const sets = Math.max(1, Math.min(8, Number(document.getElementById('newExSets').value) || 3));
+  const targetReps = document.getElementById('newExReps').value.trim() || '10-12';
+  if (!name) return toast('Escribe el nombre del ejercicio');
+  const day = state.gymRoutine[state.activeGymDayIdx];
+  if (!day) return;
+  day.exercises.push({ id: 'ex_' + Date.now(), name, muscle, sets, targetReps, restSec: 90 });
+  closeGymAddExModal();
+  renderGym();
+  toast('Ejercicio agregado ✓');
+  await persistGymRoutine();
+}
+
+async function removeGymExercise(exIdx) {
+  const day = state.gymRoutine[state.activeGymDayIdx];
+  if (!day || !day.exercises[exIdx]) return;
+  if (!confirm(`¿Quitar "${day.exercises[exIdx].name}" de ${day.name}?`)) return;
+  day.exercises.splice(exIdx, 1);
+  renderGym();
+  await persistGymRoutine();
+}
+
+function openGymAiModal() {
+  document.getElementById('gymAiResult').classList.add('hidden');
+  document.getElementById('gymAiModal').classList.remove('hidden');
+  pushNavState({ modal: 'gymAi' });
+}
+function closeGymAiModal() { document.getElementById('gymAiModal').classList.add('hidden'); }
+
+async function runGymRoutineAI() {
+  if (!state.gasUrl) return toast('Falta configurar el enlace /exec');
+  const days = document.getElementById('gymAiDays').value;
+  const minutes = document.getElementById('gymAiMins').value;
+  const level = document.getElementById('gymAiLevel').value;
+  const equipment = document.getElementById('gymAiEquip').value;
+  const notes = document.getElementById('gymAiNotes').value.trim();
+  const btn = document.getElementById('gymAiGenBtn');
+  const box = document.getElementById('gymAiResult');
+  btn.textContent = 'Diseñando rutina...'; btn.disabled = true;
+  try {
+    const res = await fetch(state.gasUrl, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'generateGymRoutine', userId: state.currentUserId, days, minutes, level, equipment, notes })
+    });
+    const data = await res.json();
+    if (data.status !== 'ok' || !data.plan || !Array.isArray(data.plan.days)) throw new Error(data.message);
+    state.pendingAiGymRoutine = data.plan.days.map((d, di) => ({
+      id: d.id || ('d' + (di + 1)),
+      name: d.name || ('Día ' + (di + 1)),
+      focus: d.focus || '',
+      exercises: (d.exercises || []).map((e, ei) => ({
+        id: e.id || ('ex_' + di + '_' + ei + '_' + Date.now()),
+        name: e.name,
+        muscle: e.muscle || 'Pecho',
+        sets: Number(e.sets) || 3,
+        targetReps: String(e.targetReps || '10-12'),
+        restSec: Number(e.restSec) || 90
+      }))
+    }));
+    box.innerHTML = `
+      <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-main">${escapeHtml(data.plan.resumen || 'Rutina personalizada lista.')}</div>
+      <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
+        ${state.pendingAiGymRoutine.map(d => `
+          <div class="card-soft p-2.5 text-xs">
+            <div class="font-extrabold text-main">${escapeHtml(d.name)} <span class="font-normal text-muted">· ${escapeHtml(d.focus)}</span></div>
+            <div class="text-[11px] text-muted mt-1">${d.exercises.map(e => escapeHtml(e.name)).join(' · ')}</div>
+          </div>`).join('')}
+      </div>
+      <button onclick="window.app.applyAiGymRoutine()" class="pressable w-full btn-emerald py-3 rounded-xl text-sm font-bold">✅ Guardar como mi rutina activa</button>`;
+    box.classList.remove('hidden');
+  } catch { toast('Error generando rutina con IA'); }
+  finally { btn.textContent = '✨ Generar Mi Rutina'; btn.disabled = false; }
+}
+
+async function applyAiGymRoutine() {
+  if (!state.pendingAiGymRoutine || !state.pendingAiGymRoutine.length) return;
+  state.gymRoutine = state.pendingAiGymRoutine;
+  state.activeGymDayIdx = 0;
+  state.gymDraft = {};
+  saveGymDraftLocal();
+  closeGymAiModal();
+  renderGym();
+  toast('¡Nueva rutina guardada y sincronizada! 🏋️');
+  await persistGymRoutine();
+}
+
+// --- SNACKS PRE-ENTRENO RÁPIDOS ---
+function openPreWorkoutModal() {
+  const el = document.getElementById('preWorkoutList');
+  if (el) {
+    el.innerHTML = PRE_WORKOUT_SNACKS.map((s, i) => `
+      <div class="card-soft p-3 flex items-center justify-between gap-2.5">
+        <div class="min-w-0 flex-1">
+          <div class="text-xs sm:text-sm font-bold text-main">${escapeHtml(s.name)}</div>
+          <div class="text-[11px] text-muted mt-0.5">${escapeHtml(s.note)}</div>
+          <div class="text-[11px] text-emerald-400 font-semibold mt-0.5">${s.kcal} cal · ${s.prot}g P · ${s.carbs}g C · ${s.fat}g G</div>
+        </div>
+        <button onclick="window.app.logPreWorkoutSnack(${i})" class="pressable px-3 py-2 rounded-xl btn-primary text-xs font-bold shrink-0">+ Anotar</button>
+      </div>`).join('');
+  }
+  document.getElementById('preWorkoutModal').classList.remove('hidden');
+  pushNavState({ modal: 'preWorkout' });
+}
+function closePreWorkoutModal() { document.getElementById('preWorkoutModal').classList.add('hidden'); }
+
+async function logPreWorkoutSnack(idx) {
+  const s = PRE_WORKOUT_SNACKS[idx];
+  if (!s) return;
+  await pushMealLog({ momento: 'Colación', alimento: `Pre-entreno: ${s.name}`, kcal: s.kcal, prot: s.prot, carbs: s.carbs, fat: s.fat });
+  closePreWorkoutModal();
+  toast(`Pre-entreno anotado (+${s.kcal} cal) 🍌`);
+}
+
+// --- WAKE LOCK (PANTALLA ACTIVA EN GYM / COCINA) ---
+async function toggleWakeLock() {
+  const btn = document.getElementById('gymWakeLockBtn');
+  if (state.wakeLockSentinel) {
+    try { await state.wakeLockSentinel.release(); } catch {}
+    state.wakeLockSentinel = null;
+    if (btn) { btn.className = 'pressable px-3 py-2 rounded-xl card-soft text-[11px] font-bold text-muted'; btn.textContent = '🔆 Pantalla'; }
+    toast('Bloqueo normal de pantalla');
+    return;
+  }
+  if (!('wakeLock' in navigator)) return toast('Tu navegador no soporta pantalla fija automática');
+  try {
+    state.wakeLockSentinel = await navigator.wakeLock.request('screen');
+    if (btn) { btn.className = 'pressable px-3 py-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/35 text-[11px] font-bold'; btn.textContent = '🔆 Activa'; }
+    toast('Pantalla fija activa mientras entrenas 🔆');
+    state.wakeLockSentinel.addEventListener('release', () => {
+      state.wakeLockSentinel = null;
+      if (btn) { btn.className = 'pressable px-3 py-2 rounded-xl card-soft text-[11px] font-bold text-muted'; btn.textContent = '🔆 Pantalla'; }
+    });
+  } catch { toast('No se pudo mantener la pantalla encendida'); }
+}
+
+// --- MANDAR LISTA DEL SÚPER POR WHATSAPP (1 TOQUE) ---
+function shareShoppingWhatsApp() {
+  const pending = state.shoppingItems.filter(i => !i.checked);
+  if (!pending.length) return toast('¡Ya tienes todo en el carrito!');
+  const byCat = {};
+  pending.forEach(i => {
+    const c = i.cat || 'Otros';
+    if (!byCat[c]) byCat[c] = [];
+    byCat[c].push(i);
+  });
+  const total = pending.reduce((a, i) => a + (Number(i.price) || 0), 0);
+  const lines = ['🛒 *Lista del Súper · NutriPlan Pro*', ''];
+  Object.keys(byCat).forEach(cat => {
+    lines.push(`*${cat}:*`);
+    byCat[cat].forEach(i => {
+      lines.push(`• ${i.name}${i.price ? ` ($${i.price})` : ''}`);
+    });
+    lines.push('');
+  });
+  lines.push(`💵 *Estimado faltante:* $${total.toLocaleString('es-MX')}`);
+  const msg = lines.join('\n');
+  const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+  if (navigator.clipboard) navigator.clipboard.writeText(msg).catch(() => {});
+  toast('Lista abierta en WhatsApp ✓');
+}
+
 window.app = {
   selectLoginUser, backToUsers, pressPin, backspacePin, logoutUser,
   toggleQuickTheme, toggleSimpleModePreview, previewFontSize, switchTab, switchSubTab,
@@ -2741,7 +3358,14 @@ window.app = {
   setSemaforoCat, renderSemaforo,
   updateBudget, updateItemPrice, toggleShop, removeShopItem, addCustomShopItem, resetShopping, saveShoppingLog,
   setActiveChart, saveWeight, deleteWeight, saveLab, deleteLab,
-  openSettings, closeSettings, saveSettings, testTelegramAlert, downloadRemindersICS, manualSync
+  openSettings, closeSettings, saveSettings, testTelegramAlert, downloadRemindersICS, manualSync,
+  openGymDirect, toggleCreatina, openPreWorkoutModal, closePreWorkoutModal, logPreWorkoutSnack,
+  selectGymDay, updateGymSet, toggleGymSetDone, addGymSetRow, removeGymSetRow, finishGymSession, deleteGymSession,
+  startRestTimer, addRestSeconds, stopRestTimer,
+  openGymSwapModal, closeGymSwapModal, applyExerciseSwap, fetchAiExerciseSwaps,
+  openGymAddExModal, closeGymAddExModal, confirmAddGymExercise, removeGymExercise,
+  openGymAiModal, closeGymAiModal, runGymRoutineAI, applyAiGymRoutine,
+  toggleWakeLock, shareShoppingWhatsApp
 };
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js');
