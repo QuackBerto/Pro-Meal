@@ -1,10 +1,10 @@
-// Datos base de NutriPlan Pro v13.0
+// Datos base de NutriPlan Pro v15.1
 export const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzaNefAA9szElDITz1Im4eS6RmlrbGv9sbC6gm3_flGa9aG_yYLmSJGJs3BJFbgKX9QOg/exec';
 
 export const DEFAULT_USERS = [
-  { id: 'u1', username: 'usuario1', name: 'Usuario 1', pin: '1234', kcalGoal: 2100, protGoal: 150, carbsGoal: 215, fatGoal: 70, waterGoal: 3000, startWeight: 98, goalWeight: 88, theme: 'dark', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 4, gymWaterBonus: 500, sex: 'M', age: 26, heightCm: 174, activityLevel: 'light', goalType: 'fat_loss', gymGoal: 'bajar_grasa', gymLevel: 'Principiante', gymMinutes: 60, gymEquipment: 'Gimnasio completo', gymNotes: '', dietPrefs: ['Sin azúcar añadida', 'Bajo en sodio', 'Sin pan / harinas refinadas', 'Sin atún', 'Reducir carnes rojas'], dietNotes: '', onboardingDone: false },
-  { id: 'u2', username: 'usuario2', name: 'Usuario 2', pin: '5678', kcalGoal: 1800, protGoal: 125, carbsGoal: 185, fatGoal: 60, waterGoal: 2500, startWeight: 75, goalWeight: 68, theme: 'light', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 3, gymWaterBonus: 500, sex: 'F', age: 26, heightCm: 165, activityLevel: 'light', goalType: 'fat_loss', gymGoal: 'gluteo_pierna', gymLevel: 'Principiante', gymMinutes: 60, gymEquipment: 'Gimnasio completo', gymNotes: '', dietPrefs: ['Sin azúcar añadida', 'Bajo en sodio'], dietNotes: '', onboardingDone: false },
-  { id: 'u3', username: 'usuario3', name: 'Usuario 3', pin: '9012', kcalGoal: 2000, protGoal: 140, carbsGoal: 210, fatGoal: 65, waterGoal: 2500, startWeight: 70, goalWeight: 65, theme: 'dark', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 3, gymWaterBonus: 500, sex: 'M', age: 25, heightCm: 172, activityLevel: 'moderate', goalType: 'recomp', gymGoal: 'hipertrofia', gymLevel: 'Principiante', gymMinutes: 60, gymEquipment: 'Gimnasio completo', gymNotes: '', dietPrefs: [], dietNotes: '', onboardingDone: false }
+  { id: 'u1', username: 'usuario1', name: 'Usuario 1', pin: '1234', kcalGoal: 2100, protGoal: 150, carbsGoal: 215, fatGoal: 70, waterGoal: 3000, sodiumGoal: 1500, startWeight: 98, goalWeight: 88, theme: 'dark', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 4, gymWaterBonus: 500, sex: 'M', age: 26, heightCm: 174, activityLevel: 'light', goalType: 'fat_loss', gymGoal: 'bajar_grasa', gymLevel: 'Principiante', gymMinutes: 60, gymEquipment: 'Gimnasio completo', gymNotes: '', dietPrefs: ['Sin azúcar añadida', 'Bajo en sodio', 'Sin pan / harinas refinadas', 'Sin atún', 'Reducir carnes rojas'], dietNotes: '', onboardingDone: false },
+  { id: 'u2', username: 'usuario2', name: 'Usuario 2', pin: '5678', kcalGoal: 1800, protGoal: 125, carbsGoal: 185, fatGoal: 60, waterGoal: 2500, sodiumGoal: 1500, startWeight: 75, goalWeight: 68, theme: 'light', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 3, gymWaterBonus: 500, sex: 'F', age: 26, heightCm: 165, activityLevel: 'light', goalType: 'fat_loss', gymGoal: 'gluteo_pierna', gymLevel: 'Principiante', gymMinutes: 60, gymEquipment: 'Gimnasio completo', gymNotes: '', dietPrefs: ['Sin azúcar añadida', 'Bajo en sodio'], dietNotes: '', onboardingDone: false },
+  { id: 'u3', username: 'usuario3', name: 'Usuario 3', pin: '9012', kcalGoal: 2000, protGoal: 140, carbsGoal: 210, fatGoal: 65, waterGoal: 2500, sodiumGoal: 1500, startWeight: 70, goalWeight: 65, theme: 'dark', fontSize: 'compact', simpleMode: false, telegramChatId: '', gymWeeklyGoal: 3, gymWaterBonus: 500, sex: 'M', age: 25, heightCm: 172, activityLevel: 'moderate', goalType: 'recomp', gymGoal: 'hipertrofia', gymLevel: 'Principiante', gymMinutes: 60, gymEquipment: 'Gimnasio completo', gymNotes: '', dietPrefs: [], dietNotes: '', onboardingDone: false }
 ];
 
 export const MEAL_SLOTS = [
@@ -22,10 +22,10 @@ export const HABITS = [
 ];
 
 export const DEFAULT_COMBOS = [
-  { id: 'cb_1', name: 'Desayuno Yogur + Papaya + Chía', momento: 'Desayuno', kcal: 315, prot: 22, carbs: 41, fat: 6 },
-  { id: 'cb_2', name: 'Tupper Batch: Pollo (150g) + Arroz + Verdura', momento: 'Comida', kcal: 445, prot: 43, carbs: 44, fat: 8 },
-  { id: 'cb_3', name: 'Huevos (2) + Claras (2) + Nopales + 1 Tortilla', momento: 'Desayuno', kcal: 310, prot: 26, carbs: 24, fat: 12 },
-  { id: 'cb_4', name: 'Panela Asado (100g) + Nopales + ¼ Aguacate', momento: 'Cena', kcal: 310, prot: 22, carbs: 19, fat: 16 }
+  { id: 'cb_1', name: 'Desayuno Yogur + Papaya + Chía', momento: 'Desayuno', kcal: 315, prot: 22, carbs: 41, fat: 6, sodium: 99 },
+  { id: 'cb_2', name: 'Tupper Batch: Pollo (150g) + Arroz + Verdura', momento: 'Comida', kcal: 445, prot: 43, carbs: 44, fat: 8, sodium: 135 },
+  { id: 'cb_3', name: 'Huevos (2) + Claras (2) + Nopales + 1 Tortilla', momento: 'Desayuno', kcal: 310, prot: 26, carbs: 24, fat: 12, sodium: 295 },
+  { id: 'cb_4', name: 'Panela Asado (100g) + Nopales + ¼ Aguacate', momento: 'Cena', kcal: 310, prot: 22, carbs: 19, fat: 16, sodium: 385 }
 ];
 
 export const RESCUE_GUIDES = {
@@ -141,7 +141,8 @@ export const RECIPES = [
     "steps": [
       "Hidrata la chía en 3 cdas de agua por 15 min (puedes hacer para 4 días).",
       "Sirve el yogur, agrega la avena, canela, papaya y el gel de chía."
-    ]
+    ],
+    "sodium": 99
   },
   {
     "id": "r2",
@@ -195,7 +196,8 @@ export const RECIPES = [
     "steps": [
       "Mezcla avena, yogur, agua, linaza y canela en un frasco con tapa.",
       "Agrega la manzana picada y refrigera toda la noche."
-    ]
+    ],
+    "sodium": 65
   },
   {
     "id": "r3",
@@ -250,7 +252,8 @@ export const RECIPES = [
     "steps": [
       "Saltea cebolla y jitomate 2 min en sartén antiadherente con spray o ½ cdita de aceite.",
       "Agrega nopales y el huevo batido con pimienta y ajo en polvo; sirve con 1 tortilla."
-    ]
+    ],
+    "sodium": 295
   },
   {
     "id": "r4",
@@ -305,7 +308,8 @@ export const RECIPES = [
     "steps": [
       "Tuesta los triángulos de tortilla en comal o freidora de aire hasta quedar crujientes.",
       "Calienta la salsa verde, baña los totopos horneados y sirve con pollo, panela y cilantro."
-    ]
+    ],
+    "sodium": 215
   },
   {
     "id": "r5",
@@ -360,7 +364,8 @@ export const RECIPES = [
     "steps": [
       "Licúa los frijoles de la olla con un poco de caldo y epazote; hierve 3 minutos.",
       "Calienta las tortillas en comal, rellena con panela, dobla y baña con la salsa de frijol."
-    ]
+    ],
+    "sodium": 310
   },
   {
     "id": "r6",
@@ -415,7 +420,8 @@ export const RECIPES = [
     "steps": [
       "Calienta la salsa roja en sartén tapada y agrega las espinacas.",
       "Rompe los huevos y claras encima, tapa 5 min a fuego bajo hasta que cuajen."
-    ]
+    ],
+    "sodium": 315
   },
   {
     "id": "r7",
@@ -471,7 +477,8 @@ export const RECIPES = [
     "steps": [
       "Licúa primero espinaca, pepino, manzana y 1 taza de agua.",
       "Agrega yogur griego, chía y limón; licúa 10 segundos y bebe despacio."
-    ]
+    ],
+    "sodium": 135
   },
   {
     "id": "r8",
@@ -525,7 +532,8 @@ export const RECIPES = [
     "steps": [
       "Mezcla yogur, agua, chía, vainilla y canela en un frasco.",
       "Deja reposar mínimo 2 horas en refri y corona con frutos rojos."
-    ]
+    ],
+    "sodium": 78
   },
   {
     "id": "r9",
@@ -579,7 +587,8 @@ export const RECIPES = [
     "steps": [
       "Licúa avena, plátano, huevo, claras, canela y polvo para hornear.",
       "Cocina en sartén antiadherente a fuego bajo 2 min por lado y sirve con frutos rojos."
-    ]
+    ],
+    "sodium": 185
   },
   {
     "id": "r10",
@@ -631,7 +640,8 @@ export const RECIPES = [
       "Cuece la pechuga con ajo, cebolla y laurel; deshebra y guarda 1 taza del caldo.",
       "Licúa jitomates asados con el caldo y orégano (cero consomé) y guisa el pollo 10 min.",
       "Sirve en tuppers con arroz al vapor y verduras."
-    ]
+    ],
+    "sodium": 135
   },
   {
     "id": "r11",
@@ -687,7 +697,8 @@ export const RECIPES = [
       "Acitrona la cebolla en 3 cdas de caldo de pollo (sin aceite).",
       "Agrega el pollo y la salsa de jitomate con chipotle; hierve 8 min.",
       "Sirve sobre tostadas horneadas con lechuga."
-    ]
+    ],
+    "sodium": 230
   },
   {
     "id": "r12",
@@ -744,7 +755,8 @@ export const RECIPES = [
       "Marina el pollo 15 min con limón, ajo en polvo, comino y pimienta.",
       "Sella en sartén caliente con 1 cdita de aceite y saltea las verduras 4 min.",
       "Acompaña con camote o papa cocida."
-    ]
+    ],
+    "sodium": 125
   },
   {
     "id": "r13",
@@ -800,7 +812,8 @@ export const RECIPES = [
     "steps": [
       "Dora el pollo sazonado con paprika y ajo en sartén antiadherente.",
       "Agrega pimiento y cebolla 4 min; al final incorpora los cubos de panela para que se doren ligero."
-    ]
+    ],
+    "sodium": 280
   },
   {
     "id": "r14",
@@ -851,7 +864,8 @@ export const RECIPES = [
     "steps": [
       "Hierve los tomates 6 min y licúa con ajo, cilantro, comino y jugo de limón.",
       "Sella el pollo, vierte la salsa y nopales, y hierve 10 min."
-    ]
+    ],
+    "sodium": 175
   },
   {
     "id": "r15",
@@ -907,7 +921,8 @@ export const RECIPES = [
     "steps": [
       "Mezcla pollo molido con avena, hierbabuena, ajo en polvo y pimienta; forma 4 bolitas.",
       "Cuece las albóndigas y verduras directo en el caldillo hirviendo 18 minutos."
-    ]
+    ],
+    "sodium": 150
   },
   {
     "id": "r16",
@@ -957,7 +972,8 @@ export const RECIPES = [
     "steps": [
       "Dora la carne molida sin aceite extra con pimienta y comino.",
       "Agrega chayote, zanahoria y caldillo de jitomate; cocina tapado 15 min."
-    ]
+    ],
+    "sodium": 145
   },
   {
     "id": "r17",
@@ -1007,7 +1023,8 @@ export const RECIPES = [
     "steps": [
       "Cuece las calabazas 6 min al vapor y retira el centro con cuchara.",
       "Rellena con pollo guisado, corona con panela y calienta tapado 5 min."
-    ]
+    ],
+    "sodium": 255
   },
   {
     "id": "r18",
@@ -1063,7 +1080,8 @@ export const RECIPES = [
     "steps": [
       "Mezcla pollo frío con las verduras picadas, limón, vinagre y orégano.",
       "Sirve con aguacate y 2 tostadas horneadas."
-    ]
+    ],
+    "sodium": 225
   },
   {
     "id": "r19",
@@ -1114,7 +1132,8 @@ export const RECIPES = [
     "steps": [
       "Cuece el pescado en jugo de limón por 20 min en refrigeración (o blanquea 2 min en agua hirviendo).",
       "Mezcla con pepino, jitomate, cebolla, cilantro y pimienta; acompaña con tostadas horneadas."
-    ]
+    ],
+    "sodium": 210
   },
   {
     "id": "r20",
@@ -1165,7 +1184,8 @@ export const RECIPES = [
     "steps": [
       "Envuelve el pescado en papel aluminio con verduras, epazote, limón y pimienta.",
       "Cocina en comal tapado a fuego medio 12-15 minutos y sirve con arroz."
-    ]
+    ],
+    "sodium": 110
   },
   {
     "id": "r21",
@@ -1216,7 +1236,8 @@ export const RECIPES = [
     "steps": [
       "Cuece las lentejas con ajo y laurel.",
       "Arma el bowl con pollo asado, lentejas, chayote al vapor y aguacate con limón."
-    ]
+    ],
+    "sodium": 135
   },
   {
     "id": "r22",
@@ -1267,7 +1288,8 @@ export const RECIPES = [
     "steps": [
       "Cuece el pollo con ajo y cebolla, retira espuma y deshebra.",
       "Cuece verduras y garbanzo en el caldo con epazote 15 min y sirve con aguacate y limón."
-    ]
+    ],
+    "sodium": 155
   },
   {
     "id": "r23",
@@ -1316,7 +1338,8 @@ export const RECIPES = [
     "steps": [
       "Saltea la espinaca 2 min.",
       "Agrega el huevo con pimienta y ajo en polvo; acompaña con 1 tortilla."
-    ]
+    ],
+    "sodium": 325
   },
   {
     "id": "r24",
@@ -1366,7 +1389,8 @@ export const RECIPES = [
     "steps": [
       "Asa el panela y nopales en comal caliente hasta dorar.",
       "Espolvorea orégano y sirve con aguacate y salsa verde sin sal."
-    ]
+    ],
+    "sodium": 395
   },
   {
     "id": "r25",
@@ -1411,7 +1435,8 @@ export const RECIPES = [
     "steps": [
       "Calienta el pollo con comino y limón.",
       "Sirve dentro de hojas de lechuga con aguacate y salsa casera."
-    ]
+    ],
+    "sodium": 120
   },
   {
     "id": "r26",
@@ -1460,7 +1485,8 @@ export const RECIPES = [
     "steps": [
       "Saltea champiñones y espinaca 3 min y reserva.",
       "Cocina el huevo extendido, rellena con verduras y panela, dobla y sirve."
-    ]
+    ],
+    "sodium": 410
   },
   {
     "id": "r27",
@@ -1509,7 +1535,8 @@ export const RECIPES = [
     "steps": [
       "Licúa las verduras cocidas calientes con caldo de pollo, ajo y pimienta.",
       "Hierve 3 min y sirve con el pollo deshebrado encima."
-    ]
+    ],
+    "sodium": 125
   },
   {
     "id": "r28",
@@ -1560,7 +1587,8 @@ export const RECIPES = [
     "steps": [
       "Licúa jitomates asados con ajo y cebolla; hierve 10 min con una rama de epazote.",
       "Sirve caliente con tiras de tortilla tostada, panela y aguacate."
-    ]
+    ],
+    "sodium": 245
   },
   {
     "id": "r29",
@@ -1605,7 +1633,8 @@ export const RECIPES = [
     "steps": [
       "Ensarta pollo, champiñones y calabaza en palillos.",
       "Asa en comal o sartén girando cada 3 min hasta dorar parejo."
-    ]
+    ],
+    "sodium": 125
   },
   {
     "id": "r30",
@@ -1650,7 +1679,8 @@ export const RECIPES = [
     "steps": [
       "Mezcla el pollo con el aguacate, limón y pimienta.",
       "Coloca una cucharada sobre cada lámina de jícama o pepino y enrolla."
-    ]
+    ],
+    "sodium": 105
   },
   {
     "id": "r31",
@@ -1695,7 +1725,8 @@ export const RECIPES = [
     "steps": [
       "Mezcla requesón con orégano y pimienta negra.",
       "Unta en las tostadas horneadas y corona con ensalada de nopales."
-    ]
+    ],
+    "sodium": 415
   },
   {
     "id": "r32",
@@ -1737,7 +1768,8 @@ export const RECIPES = [
     ],
     "steps": [
       "Sirve la gelatina en cubos en un vaso y mezcla con el yogur griego frío."
-    ]
+    ],
+    "sodium": 95
   },
   {
     "id": "r33",
@@ -1774,7 +1806,8 @@ export const RECIPES = [
     "steps": [
       "Revienta el maíz en olla tapada o bolsa de papel en microondas (sin aceite ni mantequilla).",
       "Espolvorea paprika o chile piquín sin sal."
-    ]
+    ],
+    "sodium": 6
   },
   {
     "id": "r34",
@@ -1817,7 +1850,8 @@ export const RECIPES = [
     "steps": [
       "Calienta los gajos de manzana con canela y 1 cda de agua 2.5 min en microondas.",
       "Sirve tibia acompañada de yogur griego frío."
-    ]
+    ],
+    "sodium": 45
   },
   {
     "id": "r35",
@@ -1859,7 +1893,8 @@ export const RECIPES = [
     ],
     "steps": [
       "Sirve los bastones fríos con bastante jugo de limón y chile piquín sin sodio."
-    ]
+    ],
+    "sodium": 12
   },
   {
     "id": "r36",
@@ -1901,7 +1936,8 @@ export const RECIPES = [
     ],
     "steps": [
       "Unta la crema de cacahuate sobre las tortitas y coloca las fresas encima."
-    ]
+    ],
+    "sodium": 20
   },
   {
     "id": "r37",
@@ -1945,7 +1981,8 @@ export const RECIPES = [
     "steps": [
       "Hierve los tomates 6 min sin que se revienten.",
       "Licúa con ajo, cebolla, cilantro, comino y limón (el ácido sustituye la sal)."
-    ]
+    ],
+    "sodium": 12
   },
   {
     "id": "r38",
@@ -1989,7 +2026,8 @@ export const RECIPES = [
     "steps": [
       "Asa jitomates, cebolla y ajos en comal.",
       "Licúa en pulsos cortos con orégano, pimienta y jugo de limón."
-    ]
+    ],
+    "sodium": 15
   },
   {
     "id": "r39",
@@ -2035,7 +2073,8 @@ export const RECIPES = [
     ],
     "steps": [
       "Mezcla todas las especias en un frasco seco y úsalas diario para dar sabor sin sodio."
-    ]
+    ],
+    "sodium": 5
   }
 ];
 

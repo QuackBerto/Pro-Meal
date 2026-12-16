@@ -101,11 +101,11 @@ export const EXERCISE_SWAPS_BY_MUSCLE = {
 };
 
 export const PRE_WORKOUT_SNACKS = [
-  { name: '1 Plátano mediano + Café americano sin azúcar', kcal: 107, prot: 2, carbs: 27, fat: 0, note: 'Energía rápida 30-45 min antes, cero pesadez.' },
-  { name: '2 Tortitas de arroz sin sal + ½ plátano', kcal: 123, prot: 2, carbs: 28, fat: 1, note: 'Carbohidrato limpio fácil de digerir.' },
-  { name: '½ Taza yogur griego + 1 manzana mediana', kcal: 165, prot: 11, carbs: 29, fat: 2, note: 'Buena opción si llevas más de 3 horas sin comer.' },
-  { name: '1 Scoop proteína Whey en agua + 1 fruta', kcal: 185, prot: 25, carbs: 18, fat: 2, note: 'Ideal si entrenas temprano o en ayuno corto.' },
-  { name: '2 Tortitas de arroz + 1 cda crema de cacahuate + fresas', kcal: 185, prot: 6, carbs: 21, fat: 8, note: 'Energía sostenida para entrenos largos (60+ min).' }
+  { name: '1 Plátano mediano + Café americano sin azúcar', kcal: 107, prot: 1.6, carbs: 27, fat: 0.4, sodium: 6, note: 'Energía rápida 30-45 min antes, cero pesadez.' },
+  { name: '2 Tortitas de arroz sin sal + ½ plátano', kcal: 123, prot: 2, carbs: 28, fat: 0.8, sodium: 11, note: 'Carbohidrato limpio fácil de digerir.' },
+  { name: '½ Taza yogur griego + 1 manzana mediana', kcal: 165, prot: 10.5, carbs: 29, fat: 1.6, sodium: 44, note: 'Buena opción si llevas más de 3 horas sin comer.' },
+  { name: '1 Scoop proteína Whey en agua + 1 fruta', kcal: 185, prot: 24.5, carbs: 18, fat: 1.8, sodium: 132, note: 'Ideal si entrenas temprano o en ayuno corto.' },
+  { name: '2 Tortitas de arroz + 1 cda crema de cacahuate + fresas', kcal: 185, prot: 5.8, carbs: 21, fat: 8.8, sodium: 16, note: 'Energía sostenida para entrenos largos (60+ min).' }
 ];
 
 export function getLocalSwapsForExercise(ex) {

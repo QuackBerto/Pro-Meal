@@ -620,3 +620,81 @@ input:focus, textarea:focus, select:focus {
   border-color: #10B981;
 }
 .choice-card:active { transform: scale(0.98); }
+
+/* === MEJORAS REGISTRO DE COMIDAS v14.0 (ARMADOR DE PLATO + CHIPS RÁPIDOS) === */
+.meal-tray-sticky {
+  position: sticky;
+  bottom: -18px;
+  margin-left: -18px;
+  margin-right: -18px;
+  margin-bottom: -18px;
+  padding: 12px 16px calc(var(--sab) + 14px) 16px;
+  background: var(--card-solid);
+  border-top: 1px solid rgba(16, 185, 129, 0.35);
+  box-shadow: 0 -14px 28px rgba(0, 0, 0, 0.35);
+  z-index: 10;
+}
+@media (min-width: 768px) {
+  .meal-tray-sticky {
+    bottom: -24px;
+    margin-left: -24px;
+    margin-right: -24px;
+    margin-bottom: -24px;
+    padding: 14px 20px 18px 20px;
+    border-radius: 0 0 24px 24px;
+  }
+}
+.qty-chip {
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+.qty-chip.active {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #10B981;
+}
+
+/* === PRECISIÓN CALÓRICA & RECUADRO DE SODIO v15.0 === */
+.sodium-card {
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--card-soft);
+  padding: 12px 14px;
+}
+.sodium-card.warn {
+  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.07);
+}
+.sodium-card.danger {
+  border-color: rgba(251, 113, 133, 0.45);
+  background: rgba(251, 113, 133, 0.09);
+}
+.prep-chip {
+  padding: 5px 9px;
+  border-radius: 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--card-soft);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.prep-chip.active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #FBBF24;
+}
+[data-theme="light"] .prep-chip.active { color: #B45309; }
+.prep-chip.salt-active {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #38BDF8;
+}
+[data-theme="light"] .prep-chip.salt-active { color: #0369A1; }

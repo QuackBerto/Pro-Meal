@@ -1,4 +1,4 @@
-// Calculadora personalizada de calorías, macros, agua y objetivos de gym · NutriPlan Pro v13.0
+// Calculadora personalizada de calorías, macros, agua y objetivos de gym · NutriPlan Pro v15.0
 
 export const NUTRITION_GOALS = [
   { id: 'fat_loss', label: 'Bajar grasa', sub: 'Déficit moderado cuidando músculo', delta: -450, protPerKg: 1.8, fatPerKg: 0.8 },
@@ -74,6 +74,9 @@ export function calculatePersonalizedPlan(input) {
   const waterGoal = Math.max(2000, Math.min(4000, Math.round((weightKg * 35) / 100) * 100));
   const gymDays = Math.max(0, Math.min(6, Number(input.gymWeeklyGoal) ?? 4));
   const gymWaterBonus = gymDays > 0 ? 500 : 0;
+  const prefs = Array.isArray(input.dietPrefs) ? input.dietPrefs : [];
+  const lowSodium = prefs.some(p => String(p).toLowerCase().includes('sodio'));
+  const sodiumGoal = lowSodium ? 1500 : 2000;
 
   return {
     bmr: Math.round(bmr),
@@ -83,6 +86,7 @@ export function calculatePersonalizedPlan(input) {
     carbsGoal,
     fatGoal,
     waterGoal,
+    sodiumGoal,
     gymWaterBonus
   };
 }
@@ -95,7 +99,7 @@ export function buildUserAiProfileSummary(u) {
   if (u.heightCm) parts.push(`${u.heightCm} cm`);
   if (u.startWeight) parts.push(`peso ref ${u.startWeight} kg (meta ${u.goalWeight || u.startWeight} kg)`);
   parts.push(`Objetivo nutricional: ${getNutritionGoalLabel(u.goalType)}`);
-  parts.push(`Meta diaria: ${u.kcalGoal} kcal, ${u.protGoal || 130}g prot`);
+  parts.push(`Meta diaria: ${u.kcalGoal} kcal, ${u.protGoal || 130}g prot, máx ${u.sodiumGoal || 1500} mg sodio`);
   if (Array.isArray(u.dietPrefs) && u.dietPrefs.length) {
     parts.push(`Restricciones/preferencias: ${u.dietPrefs.join(', ')}`);
   }

@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=13.0" />
+  <link rel="stylesheet" href="./css/styles.css?v=15.1" />
   <title>NutriPlan Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -370,6 +370,24 @@
                       </div>
                     </div>
                   </div>
+                  <!-- Recuadro de Sodio del Día (mg) -->
+                  <div id="sodiumDayCard" class="sodium-card space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-sm shrink-0">🧂</span>
+                        <span class="text-xs font-extrabold text-main">Sodio de hoy</span>
+                        <span id="sodiumStatusPill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">Bajo control</span>
+                      </div>
+                      <div class="text-xs font-extrabold text-main tabular-nums shrink-0">
+                        <span id="sodiumConsumed">0</span> <span id="sodiumGoalText" class="text-[11px] font-medium text-muted">/ 1,500 mg</span>
+                      </div>
+                    </div>
+                    <div class="w-full h-2 bg-slate-500/15 rounded-full overflow-hidden">
+                      <div id="sodiumBar" class="h-full bg-emerald-400 transition-all duration-500 rounded-full" style="width: 0%"></div>
+                    </div>
+                    <div id="sodiumTipLine" class="hidden text-[10px] font-semibold text-rose-400">💧 Sodio alto hoy: suma +500 ml de agua y cena sin sal añadida.</div>
+                  </div>
+
                   <div class="grid grid-cols-2 gap-2 pt-0.5">
                     <button onclick="window.app.openMealSheet('search')" class="pressable btn-primary text-xs sm:text-sm font-bold py-3 rounded-xl flex items-center justify-center gap-1.5">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
@@ -477,17 +495,17 @@
           <!-- TAB 2: ESCÁNER (CÓDIGO DE BARRAS + FOTO IA) -->
           <section id="tab-scanner" class="tab-view">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-              <div class="lg:col-span-6 card p-5 text-center space-y-4">
+              <div class="lg:col-span-6 card p-5 text-center space-y-3.5">
                 <div class="card-soft p-1 grid grid-cols-4 gap-1">
-                  <button id="scanMode-barcode" onclick="window.app.setScanMode('barcode')" class="pressable py-2 rounded-xl text-[11px] sm:text-xs font-bold btn-primary">Barras</button>
+                  <button id="scanMode-meal" onclick="window.app.setScanMode('meal')" class="pressable py-2 rounded-xl text-[11px] sm:text-xs font-bold btn-primary">Platillo</button>
+                  <button id="scanMode-barcode" onclick="window.app.setScanMode('barcode')" class="pressable py-2 rounded-xl text-[11px] sm:text-xs font-bold text-muted">Barras</button>
                   <button id="scanMode-label" onclick="window.app.setScanMode('label')" class="pressable py-2 rounded-xl text-[11px] sm:text-xs font-bold text-muted">Etiqueta</button>
-                  <button id="scanMode-meal" onclick="window.app.setScanMode('meal')" class="pressable py-2 rounded-xl text-[11px] sm:text-xs font-bold text-muted">Platillo</button>
                   <button id="scanMode-menu" onclick="window.app.setScanMode('menu')" class="pressable py-2 rounded-xl text-[11px] sm:text-xs font-bold text-muted">Menú</button>
                 </div>
-                <p id="scanModeHint" class="text-xs text-muted">Escanea el código de barras oficial (Open Food Facts · datos exactos sin IA).</p>
+                <p id="scanModeHint" class="text-xs text-muted">Toma foto a tu plato (45° con un cubierto al lado) · Visión IA calibrada + tabla exacta USDA/SMAE.</p>
 
                 <!-- PANEL CÓDIGO DE BARRAS -->
-                <div id="barcodePanel" class="space-y-3">
+                <div id="barcodePanel" class="hidden space-y-3">
                   <div id="barcodeVideoWrap" class="hidden barcode-video-wrap">
                     <video id="barcodeVideo" playsinline autoplay muted></video>
                     <div class="barcode-reticle"></div>
@@ -501,8 +519,24 @@
                   </div>
                 </div>
 
-                <!-- PANEL FOTO IA -->
-                <div id="photoScanPanel" class="hidden space-y-3">
+                <!-- PANEL FOTO IA ALTA PRECISIÓN -->
+                <div id="photoScanPanel" class="space-y-3">
+                  <!-- Calibración rápida opcional para modo Platillo (elimina el error de aceite/sodio oculto) -->
+                  <div id="mealScanContextBox" class="card-soft p-3 text-left space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[11px] font-extrabold text-emerald-400">🎯 Calibración rápida (opcional · sube exactitud)</span>
+                    </div>
+                    <div class="space-y-1">
+                      <span class="text-[10px] text-muted font-bold block">Origen (ajusta sodio y aceite oculto):</span>
+                      <div id="scanOriginChips" class="grid grid-cols-3 gap-1.5"></div>
+                    </div>
+                    <div class="space-y-1">
+                      <span class="text-[10px] text-muted font-bold block">Grasa al cocinar:</span>
+                      <div id="scanOilChips" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+                    </div>
+                    <input id="scanPreNoteInput" type="text" placeholder="Detalle opcional (ej. pechuga 160g, queso panela, sin sal)..." class="w-full px-3 py-2 text-xs" />
+                  </div>
+
                   <div id="scanPreviewBox" class="relative w-full h-56 rounded-2xl card-soft flex flex-col items-center justify-center overflow-hidden">
                     <img id="scanPreviewImg" class="hidden w-full h-full object-cover" alt="Vista previa" />
                     <div id="scanLaser" class="hidden absolute inset-x-3 top-0 h-0.5 bg-emerald-400 scanner-beam"></div>
@@ -510,7 +544,8 @@
                       <div class="w-12 h-12 rounded-2xl card flex items-center justify-center text-emerald-400">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                       </div>
-                      <p class="text-sm font-semibold text-main">Listo para analizar con IA</p>
+                      <p class="text-sm font-semibold text-main">Listo para analizar tu platillo</p>
+                      <p class="text-[11px] text-muted leading-snug">Incluye el plato completo y un cubierto al lado para medir los gramos con mayor precisión.</p>
                     </div>
                   </div>
                   <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="window.app.handleImageSelected(event)" />
@@ -519,7 +554,7 @@
                     <button onclick="document.getElementById('cameraInput').click()" class="pressable btn-primary font-bold text-sm py-3.5 rounded-2xl">📷 Usar Cámara</button>
                     <button onclick="document.getElementById('galleryInput').click()" class="pressable card-soft text-main font-bold text-sm py-3.5 rounded-2xl">🖼️ Subir Foto</button>
                   </div>
-                  <button id="retryScanBtn" onclick="window.app.retryLastScan()" class="hidden pressable w-full py-3 rounded-2xl bg-amber-500/15 border border-amber-500/25 text-amber-400 font-bold text-sm">🔄 Reintentar con esta foto</button>
+                  <button id="retryScanBtn" onclick="window.app.retryLastScan()" class="hidden pressable w-full py-3 rounded-2xl bg-amber-500/15 border border-amber-500/25 text-amber-400 font-bold text-sm">🔄 Reanalizar esta misma foto</button>
                 </div>
               </div>
 
@@ -777,12 +812,12 @@
     <div class="modal-panel" id="recipeDetailBody"></div>
   </div>
 
-  <!-- MODAL AGREGAR COMIDA (BASE EXACTA 0ms + VOZ/IA TRADUCTOR + COMBOS + RECETAS) -->
+  <!-- MODAL AGREGAR COMIDA v14.0 (ARMADOR DE PLATO + 176 ALIMENTOS + MIS ALIMENTOS + VOZ/IA + COMBOS) -->
   <div id="mealSheet" class="hidden modal-backdrop" onclick="if(event.target===this) window.app.closeMealSheet()">
     <div class="modal-panel space-y-3.5">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
-          <h2 class="text-lg font-extrabold text-main">Anotar</h2>
+          <h2 class="text-base sm:text-lg font-extrabold text-main">Anotar</h2>
           <select id="mealMomentoInput" class="px-2.5 py-1.5 text-xs font-bold">
             <option value="Desayuno">☀️ Desayuno</option>
             <option value="Comida" selected>🍽️ Comida</option>
@@ -790,7 +825,10 @@
             <option value="Colación">🍎 Snacks</option>
           </select>
         </div>
-        <button onclick="window.app.closeMealSheet()" class="pressable w-9 h-9 rounded-full card-soft text-main text-sm font-bold shrink-0">✕</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="window.app.openScannerFromMealSheet('meal')" class="pressable px-2.5 py-1.5 rounded-xl card-soft text-emerald-400 text-[11px] font-bold" title="Tomar foto o escanear barras">📷 Foto/Barras</button>
+          <button type="button" onclick="window.app.closeMealSheet()" class="pressable w-9 h-9 rounded-full card-soft text-main text-sm font-bold shrink-0">✕</button>
+        </div>
       </div>
 
       <!-- 4 Pestañas claras del modal -->
@@ -801,18 +839,47 @@
         <button id="mealTabBtn-recipe" onclick="window.app.switchMealModalTab('recipe')" class="pressable py-2 rounded-xl text-[11px] font-bold text-muted">🍲 Recetas</button>
       </div>
 
-      <!-- PANEL 1: BÚSQUEDA INSTANTÁNEA EXACTA (135 ALIMENTOS SMAE/USDA) -->
+      <!-- PANEL 1: BÚSQUEDA INSTANTÁNEA EXACTA (176 ALIMENTOS + MIS ALIMENTOS + ARMADOR DE PLATO) -->
       <div id="mealTabSearchPanel" class="space-y-2.5">
-        <input id="foodSearchInput" type="text" oninput="window.app.renderFoodSearchList()" placeholder="Escribe alimento (ej. huevo, tortilla, pollo, papaya)..." class="w-full px-4 py-3 text-sm" />
+        <div class="flex gap-2">
+          <input id="foodSearchInput" type="text" oninput="window.app.renderFoodSearchList()" placeholder="Busca alimento (ej. huevo, yogurt, tortilla, pollo)..." class="flex-1 px-3.5 py-2.5 text-sm" />
+          <button type="button" onclick="window.app.toggleCustomFoodForm()" class="pressable px-3 py-2.5 rounded-xl card-soft text-sky-400 text-xs font-bold shrink-0" title="Crear alimento propio">+ Mío</button>
+        </div>
+
+        <!-- Formulario inline para crear un alimento propio en tu catálogo -->
+        <div id="customFoodForm" class="hidden card-soft p-3 space-y-2 border border-sky-500/30">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-sky-400">+ Guardar en Mis Alimentos</span>
+            <button type="button" onclick="window.app.toggleCustomFoodForm()" class="text-xs text-muted font-bold">✕</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="cfNameIn" type="text" placeholder="Nombre (ej. Yogur Oikos)" class="col-span-2 px-3 py-2 text-xs" />
+            <input id="cfUnitIn" type="text" placeholder="Porción (ej. bote 150g)" class="px-3 py-2 text-xs" />
+            <input id="cfGramsIn" type="number" min="1" placeholder="Gramos (150)" class="px-3 py-2 text-xs" />
+          </div>
+          <div class="grid grid-cols-5 gap-1.5">
+            <input id="cfKcalIn" type="number" min="0" placeholder="Kcal" class="px-2 py-2 text-xs" />
+            <input id="cfProtIn" type="number" min="0" step="0.1" placeholder="Prot" class="px-2 py-2 text-xs" />
+            <input id="cfCarbsIn" type="number" min="0" step="0.1" placeholder="Carb" class="px-2 py-2 text-xs" />
+            <input id="cfFatIn" type="number" min="0" step="0.1" placeholder="Grasa" class="px-2 py-2 text-xs" />
+            <input id="cfSodiumIn" type="number" min="0" placeholder="Na mg" class="px-2 py-2 text-xs" />
+          </div>
+          <button type="button" onclick="window.app.calcAtwaterInto('cfProtIn','cfCarbsIn','cfFatIn','cfKcalIn')" class="w-full text-right text-[10px] font-bold text-emerald-400 underline">🧮 Calcular Kcal exactas desde macros (P×4 + C×4 + G×9)</button>
+          <button type="button" onclick="window.app.createCustomFoodFromForm()" class="pressable w-full btn-emerald py-2.5 rounded-xl text-xs font-bold">💾 Guardar en mi buscador y agregar al plato</button>
+        </div>
+
         <div id="foodCatChips" class="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar"></div>
+
         <!-- Selector visual de porción cuando tocas un alimento -->
-        <div id="foodPortionPicker" class="hidden card p-3.5 border border-emerald-500/35 space-y-3"></div>
-        <div id="foodSearchList" class="space-y-1.5 max-h-72 overflow-y-auto pr-1"></div>
+        <div id="foodPortionPicker" class="hidden card p-3.5 border border-emerald-500/40 space-y-3"></div>
+
+        <p class="text-[11px] text-muted px-0.5">Toca un alimento para ajustar porción/gramos, o toca <strong class="text-emerald-400">+</strong> para añadirlo directo a tu plato.</p>
+        <div id="foodSearchList" class="space-y-1.5 max-h-64 overflow-y-auto pr-1"></div>
       </div>
 
-      <!-- PANEL 2: VOZ / TEXTO TRADUCIDO A BASE EXACTA (CERO DATOS INVENTADOS) -->
+      <!-- PANEL 2: VOZ / TEXTO TRADUCIDO A BASE EXACTA + MANUAL RÁPIDO -->
       <div id="mealTabVoicePanel" class="hidden space-y-3">
-        <p class="text-xs text-muted leading-relaxed">Dicta o escribe lo que comiste. La IA traduce cada ingrediente a nuestra <strong>base de datos exacta SMAE/USDA</strong> para sumar sin inventar cifras.</p>
+        <p class="text-xs text-muted leading-relaxed">Dicta o escribe tu comida completa. La IA traduce cada alimento a nuestra <strong>base SMAE/USDA exacta</strong> para sumar sin inventar cifras.</p>
         <div class="flex gap-2">
           <input id="mealNameInput" type="text" placeholder="Ej. 2 huevos, 2 claras, 2 tortillas y medio aguacate..." class="flex-1 px-3.5 py-3 text-sm" />
           <button id="voiceMicBtn" type="button" onclick="window.app.toggleVoiceDictation()" class="pressable w-12 rounded-xl card-soft text-main flex items-center justify-center text-lg shrink-0" title="Dictar por voz">🎤</button>
@@ -822,16 +889,29 @@
         </button>
         <div id="aiMealPreviewBox" class="hidden space-y-2.5"></div>
 
-        <div class="pt-2 border-t border-[var(--border)]">
-          <button type="button" onclick="window.app.toggleManualMealFields()" class="w-full text-center text-xs text-muted underline font-semibold">O ingresar números manualmente</button>
-          <div id="manualKcalFields" class="hidden pt-2.5 space-y-2.5">
-            <input id="manualFoodName" type="text" placeholder="Nombre del alimento" class="w-full px-3 py-2.5 text-sm" />
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div><label class="text-[10px] text-muted block mb-0.5">Kcal</label><input id="mealKcalInput" type="number" min="0" placeholder="350" class="w-full px-2.5 py-2" /></div>
-              <div><label class="text-[10px] text-muted block mb-0.5">Prot (g)</label><input id="mealProtInput" type="number" min="0" placeholder="25" class="w-full px-2.5 py-2" /></div>
-              <div><label class="text-[10px] text-muted block mb-0.5">Carbs (g)</label><input id="mealCarbsInput" type="number" min="0" placeholder="30" class="w-full px-2.5 py-2" /></div>
-              <div><label class="text-[10px] text-muted block mb-0.5">Grasa (g)</label><input id="mealFatInput" type="number" min="0" placeholder="10" class="w-full px-2.5 py-2" /></div>
+        <div class="pt-2 border-t border-[var(--border)] space-y-2">
+          <button type="button" onclick="window.app.toggleManualMealFields()" class="w-full text-center text-xs text-muted underline font-semibold">✏️ Ingresar calorías manuales o rápidas</button>
+          <div id="manualKcalFields" class="hidden pt-2 space-y-2.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[10px] font-bold text-muted">Atajo rápido:</span>
+              <button type="button" onclick="window.app.fillQuickManualKcal(100)" class="qty-chip">+100 cal</button>
+              <button type="button" onclick="window.app.fillQuickManualKcal(200)" class="qty-chip">+200 cal</button>
+              <button type="button" onclick="window.app.fillQuickManualKcal(350)" class="qty-chip">+350 cal</button>
+              <button type="button" onclick="window.app.fillQuickManualKcal(500)" class="qty-chip">+500 cal</button>
             </div>
+            <input id="manualFoodName" type="text" placeholder="Nombre del alimento o comida rápida" class="w-full px-3 py-2.5 text-sm" />
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              <div><label class="text-[10px] text-muted block mb-0.5">Kcal</label><input id="mealKcalInput" type="number" min="0" placeholder="350" class="w-full px-2 py-2" /></div>
+              <div><label class="text-[10px] text-muted block mb-0.5">Prot (g)</label><input id="mealProtInput" type="number" min="0" step="0.1" placeholder="25" class="w-full px-2 py-2" /></div>
+              <div><label class="text-[10px] text-muted block mb-0.5">Carbs (g)</label><input id="mealCarbsInput" type="number" min="0" step="0.1" placeholder="30" class="w-full px-2 py-2" /></div>
+              <div><label class="text-[10px] text-muted block mb-0.5">Grasa (g)</label><input id="mealFatInput" type="number" min="0" step="0.1" placeholder="10" class="w-full px-2 py-2" /></div>
+              <div><label class="text-[10px] text-muted block mb-0.5">Sodio (mg)</label><input id="mealSodiumInput" type="number" min="0" placeholder="150" class="w-full px-2 py-2" /></div>
+            </div>
+            <button type="button" onclick="window.app.calcAtwaterInto('mealProtInput','mealCarbsInput','mealFatInput','mealKcalInput')" class="w-full text-right text-[10px] font-bold text-emerald-400 underline">🧮 Calcular Kcal exactas desde macros (P×4 + C×4 + G×9)</button>
+            <label class="flex items-center gap-2 text-xs text-muted cursor-pointer">
+              <input id="manualSaveToFoods" type="checkbox" class="w-4 h-4 accent-emerald-500" />
+              <span>Guardar también en <strong class="text-main">Mis Alimentos</strong> para encontrarlo en 0s</span>
+            </label>
             <button onclick="window.app.addMealManual()" class="pressable w-full btn-emerald font-bold text-sm py-3 rounded-xl">Guardar manual</button>
           </div>
         </div>
@@ -845,11 +925,12 @@
         </div>
         <div id="newComboForm" class="hidden card-soft p-3 space-y-2">
           <input id="comboNameIn" type="text" placeholder="Ej. Mi tupper de pollo + arroz" class="w-full px-3 py-2 text-sm" />
-          <div class="grid grid-cols-4 gap-1.5">
+          <div class="grid grid-cols-5 gap-1.5">
             <input id="comboKcalIn" type="number" placeholder="Kcal" class="px-2 py-2 text-xs" />
-            <input id="comboProtIn" type="number" placeholder="Prot" class="px-2 py-2 text-xs" />
-            <input id="comboCarbsIn" type="number" placeholder="Carb" class="px-2 py-2 text-xs" />
-            <input id="comboFatIn" type="number" placeholder="Grasa" class="px-2 py-2 text-xs" />
+            <input id="comboProtIn" type="number" step="0.1" placeholder="Prot" class="px-2 py-2 text-xs" />
+            <input id="comboCarbsIn" type="number" step="0.1" placeholder="Carb" class="px-2 py-2 text-xs" />
+            <input id="comboFatIn" type="number" step="0.1" placeholder="Grasa" class="px-2 py-2 text-xs" />
+            <input id="comboSodiumIn" type="number" placeholder="Na mg" class="px-2 py-2 text-xs" />
           </div>
           <button onclick="window.app.createCustomCombo()" class="pressable w-full btn-emerald py-2 rounded-xl text-xs font-bold">Guardar Combo</button>
         </div>
@@ -865,6 +946,9 @@
         <input id="mealRecipeSearch" type="text" oninput="window.app.renderMealRecipePicker()" placeholder="Buscar en tus 39 recetas..." class="w-full px-4 py-2.5 text-sm" />
         <div id="mealRecipePickerList" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
       </div>
+
+      <!-- BANDEJA EN VIVO "TU PLATO" (MULTI-ALIMENTO EN 1 SOLO TOQUE) -->
+      <div id="mealTrayBox" class="hidden meal-tray-sticky space-y-2.5"></div>
     </div>
   </div>
 
@@ -898,12 +982,14 @@
             <button type="button" onclick="window.app.scaleEditMeal(1.5)" class="pressable py-2 rounded-xl card-soft text-xs font-bold text-main">1.5x</button>
           </div>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div><label class="text-[11px] text-muted block mb-1">Calorías</label><input id="editMealKcal" type="number" min="0" class="w-full px-2.5 py-2" /></div>
-          <div><label class="text-[11px] text-muted block mb-1">Proteína</label><input id="editMealProt" type="number" min="0" class="w-full px-2.5 py-2" /></div>
-          <div><label class="text-[11px] text-muted block mb-1">Carbs</label><input id="editMealCarbs" type="number" min="0" class="w-full px-2.5 py-2" /></div>
-          <div><label class="text-[11px] text-muted block mb-1">Grasa</label><input id="editMealFat" type="number" min="0" class="w-full px-2.5 py-2" /></div>
+        <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+          <div><label class="text-[11px] text-muted block mb-1">Calorías</label><input id="editMealKcal" type="number" min="0" class="w-full px-2 py-2" /></div>
+          <div><label class="text-[11px] text-muted block mb-1">Proteína</label><input id="editMealProt" type="number" min="0" step="0.1" class="w-full px-2 py-2" /></div>
+          <div><label class="text-[11px] text-muted block mb-1">Carbs</label><input id="editMealCarbs" type="number" min="0" step="0.1" class="w-full px-2 py-2" /></div>
+          <div><label class="text-[11px] text-muted block mb-1">Grasa</label><input id="editMealFat" type="number" min="0" step="0.1" class="w-full px-2 py-2" /></div>
+          <div><label class="text-[11px] text-muted block mb-1">Sodio mg</label><input id="editMealSodium" type="number" min="0" class="w-full px-2 py-2" /></div>
         </div>
+        <button type="button" onclick="window.app.calcAtwaterInto('editMealProt','editMealCarbs','editMealFat','editMealKcal')" class="w-full text-right text-[10px] font-bold text-emerald-400 underline">🧮 Recalcular Kcal desde macros</button>
         <div class="grid grid-cols-2 gap-2">
           <button onclick="window.app.saveEditedMeal()" class="pressable btn-emerald font-bold text-sm py-3 rounded-2xl">Guardar Cambios</button>
           <button onclick="window.app.saveEditingMealAsCombo()" class="pressable card-soft text-amber-400 font-bold text-xs py-3 rounded-2xl">⭐ Hacer Combo</button>
@@ -1030,6 +1116,7 @@
         </div>
         <div><label class="text-xs text-muted block mb-1">Meta Calorías</label><input id="profKcal" type="number" class="w-full px-3 py-2.5" /></div>
         <div><label class="text-xs text-muted block mb-1">Meta Agua (ml)</label><input id="profWater" type="number" class="w-full px-3 py-2.5" /></div>
+        <div class="col-span-2"><label class="text-xs text-muted block mb-1">Meta Máxima de Sodio al día (mg · recomendado 1500–2000)</label><input id="profSodium" type="number" step="50" min="500" max="4000" class="w-full px-3 py-2.5" /></div>
       </div>
       <div class="grid grid-cols-3 gap-2">
         <div><label class="text-[11px] text-muted block mb-1">Meta Peso (kg)</label><input id="profGoalWeight" type="number" step="0.5" class="w-full px-2.5 py-2.5" /></div>
@@ -1054,7 +1141,7 @@
         <button onclick="window.app.saveSettings()" class="pressable w-full btn-primary py-3.5 rounded-2xl text-sm font-bold">Guardar Cambios</button>
         <button type="button" onclick="window.app.logoutUser()" class="pressable w-full py-3.5 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-rose-400 text-sm font-bold">Cerrar Sesión</button>
       </div>
-      <p class="text-[11px] text-center text-muted pt-1">NutriPlan Pro · v13.0</p>
+      <p class="text-[11px] text-center text-muted pt-1">NutriPlan Pro · v15.1</p>
     </div>
   </div>
 
@@ -1183,6 +1270,6 @@
   <div id="doctorPrintView"></div>
   <div id="toast" class="toast-pill"></div>
 
-  <script type="module" src="./js/app.js?v=13.0"></script>
+  <script type="module" src="./js/app.js?v=15.1"></script>
 </body>
 </html>

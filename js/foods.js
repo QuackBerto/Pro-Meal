@@ -1,5 +1,5 @@
-// Base de datos local exacta de alimentos mexicanos (SMAE México / USDA)
-// Cero latencia · Cero datos inventados · 135 alimentos
+// Base de datos local ultra-precisa (USDA FoodData Central / SMAE México) · v15.0
+// Incluye Sodio exacto (mg), pares Crudo ↔ Cocido, método de cocción y verificación Atwater · 190 alimentos
 export const FOODS_DB = [
   {
     "id": "f_huevo",
@@ -10,7 +10,8 @@ export const FOODS_DB = [
     "k": 72,
     "p": 6.3,
     "ch": 0.4,
-    "f": 4.8
+    "f": 4.8,
+    "na": 71
   },
   {
     "id": "f_clara",
@@ -21,7 +22,8 @@ export const FOODS_DB = [
     "k": 17,
     "p": 3.6,
     "ch": 0.2,
-    "f": 0.1
+    "f": 0.1,
+    "na": 55
   },
   {
     "id": "f_pollo_pechuga",
@@ -32,7 +34,10 @@ export const FOODS_DB = [
     "k": 165,
     "p": 31,
     "ch": 0,
-    "f": 3.6
+    "f": 3.6,
+    "na": 74,
+    "state": "cocido",
+    "pairId": "f_pollo_crudo"
   },
   {
     "id": "f_pollo_deshebrado",
@@ -43,7 +48,8 @@ export const FOODS_DB = [
     "k": 231,
     "p": 43.4,
     "ch": 0,
-    "f": 5
+    "f": 5,
+    "na": 104
   },
   {
     "id": "f_pollo_crudo",
@@ -54,7 +60,10 @@ export const FOODS_DB = [
     "k": 120,
     "p": 22.5,
     "ch": 0,
-    "f": 2.6
+    "f": 2.6,
+    "na": 65,
+    "state": "crudo",
+    "pairId": "f_pollo_pechuga"
   },
   {
     "id": "f_pollo_muslo",
@@ -65,7 +74,8 @@ export const FOODS_DB = [
     "k": 179,
     "p": 24.8,
     "ch": 0,
-    "f": 8.2
+    "f": 8.2,
+    "na": 88
   },
   {
     "id": "f_pollo_milanesa_asada",
@@ -76,7 +86,8 @@ export const FOODS_DB = [
     "k": 198,
     "p": 37.2,
     "ch": 0,
-    "f": 4.3
+    "f": 4.3,
+    "na": 89
   },
   {
     "id": "f_pavo_pechuga",
@@ -87,7 +98,10 @@ export const FOODS_DB = [
     "k": 135,
     "p": 30,
     "ch": 0,
-    "f": 1
+    "f": 1,
+    "na": 55,
+    "state": "cocido",
+    "pairId": "f_pavo_crudo"
   },
   {
     "id": "f_pavo_molida",
@@ -98,7 +112,8 @@ export const FOODS_DB = [
     "k": 170,
     "p": 27,
     "ch": 0,
-    "f": 6.5
+    "f": 6.5,
+    "na": 85
   },
   {
     "id": "f_pescado_blanco",
@@ -109,7 +124,10 @@ export const FOODS_DB = [
     "k": 110,
     "p": 22.5,
     "ch": 0,
-    "f": 2.2
+    "f": 2.2,
+    "na": 56,
+    "state": "cocido",
+    "pairId": "f_pescado_crudo"
   },
   {
     "id": "f_robalo",
@@ -120,7 +138,8 @@ export const FOODS_DB = [
     "k": 124,
     "p": 24,
     "ch": 0,
-    "f": 2.5
+    "f": 2.5,
+    "na": 68
   },
   {
     "id": "f_salmon",
@@ -131,7 +150,8 @@ export const FOODS_DB = [
     "k": 206,
     "p": 22.1,
     "ch": 0,
-    "f": 12.4
+    "f": 12.4,
+    "na": 59
   },
   {
     "id": "f_camaron",
@@ -142,7 +162,8 @@ export const FOODS_DB = [
     "k": 99,
     "p": 24,
     "ch": 0.2,
-    "f": 0.3
+    "f": 0.3,
+    "na": 111
   },
   {
     "id": "f_bistec_res",
@@ -153,7 +174,10 @@ export const FOODS_DB = [
     "k": 210,
     "p": 28,
     "ch": 0,
-    "f": 10
+    "f": 10,
+    "na": 62,
+    "state": "cocido",
+    "pairId": "f_res_cruda"
   },
   {
     "id": "f_molida_res",
@@ -164,7 +188,8 @@ export const FOODS_DB = [
     "k": 215,
     "p": 26,
     "ch": 0,
-    "f": 11.5
+    "f": 11.5,
+    "na": 76
   },
   {
     "id": "f_arrachera",
@@ -175,7 +200,8 @@ export const FOODS_DB = [
     "k": 240,
     "p": 25,
     "ch": 0,
-    "f": 15
+    "f": 15,
+    "na": 320
   },
   {
     "id": "f_lomo_cerdo",
@@ -186,7 +212,8 @@ export const FOODS_DB = [
     "k": 195,
     "p": 27,
     "ch": 0,
-    "f": 9
+    "f": 9,
+    "na": 58
   },
   {
     "id": "f_panela",
@@ -197,7 +224,8 @@ export const FOODS_DB = [
     "k": 88,
     "p": 7.2,
     "ch": 1.2,
-    "f": 6
+    "f": 6,
+    "na": 140
   },
   {
     "id": "f_panela_100",
@@ -208,7 +236,8 @@ export const FOODS_DB = [
     "k": 220,
     "p": 18,
     "ch": 3,
-    "f": 15
+    "f": 15,
+    "na": 350
   },
   {
     "id": "f_requeson",
@@ -219,7 +248,8 @@ export const FOODS_DB = [
     "k": 135,
     "p": 14,
     "ch": 4,
-    "f": 6.5
+    "f": 6.5,
+    "na": 290
   },
   {
     "id": "f_cottage",
@@ -230,7 +260,8 @@ export const FOODS_DB = [
     "k": 92,
     "p": 13,
     "ch": 4.5,
-    "f": 2.5
+    "f": 2.5,
+    "na": 380
   },
   {
     "id": "f_oaxaca",
@@ -241,7 +272,8 @@ export const FOODS_DB = [
     "k": 95,
     "p": 6.8,
     "ch": 0.8,
-    "f": 7.2
+    "f": 7.2,
+    "na": 190
   },
   {
     "id": "f_whey",
@@ -252,7 +284,8 @@ export const FOODS_DB = [
     "k": 120,
     "p": 24,
     "ch": 2,
-    "f": 1.5
+    "f": 1.5,
+    "na": 130
   },
   {
     "id": "f_tofu",
@@ -263,7 +296,8 @@ export const FOODS_DB = [
     "k": 94,
     "p": 10,
     "ch": 2,
-    "f": 5
+    "f": 5,
+    "na": 7
   },
   {
     "id": "f_jamon_pavo",
@@ -274,7 +308,8 @@ export const FOODS_DB = [
     "k": 30,
     "p": 4.5,
     "ch": 1,
-    "f": 0.8
+    "f": 0.8,
+    "na": 260
   },
   {
     "id": "f_yogur_griego",
@@ -285,7 +320,8 @@ export const FOODS_DB = [
     "k": 140,
     "p": 20,
     "ch": 8,
-    "f": 2.5
+    "f": 2.5,
+    "na": 85
   },
   {
     "id": "f_yogur_media",
@@ -296,7 +332,8 @@ export const FOODS_DB = [
     "k": 70,
     "p": 10,
     "ch": 4,
-    "f": 1.3
+    "f": 1.3,
+    "na": 42
   },
   {
     "id": "f_leche_desc",
@@ -307,7 +344,8 @@ export const FOODS_DB = [
     "k": 86,
     "p": 8.3,
     "ch": 12,
-    "f": 0.4
+    "f": 0.4,
+    "na": 103
   },
   {
     "id": "f_leche_entera",
@@ -318,7 +356,8 @@ export const FOODS_DB = [
     "k": 149,
     "p": 7.7,
     "ch": 11.7,
-    "f": 7.9
+    "f": 7.9,
+    "na": 105
   },
   {
     "id": "f_leche_almendra",
@@ -329,7 +368,8 @@ export const FOODS_DB = [
     "k": 35,
     "p": 1,
     "ch": 1.5,
-    "f": 2.8
+    "f": 2.8,
+    "na": 150
   },
   {
     "id": "f_kefir",
@@ -340,7 +380,8 @@ export const FOODS_DB = [
     "k": 110,
     "p": 9,
     "ch": 9,
-    "f": 3.5
+    "f": 3.5,
+    "na": 100
   },
   {
     "id": "f_cafe",
@@ -351,7 +392,8 @@ export const FOODS_DB = [
     "k": 2,
     "p": 0.3,
     "ch": 0,
-    "f": 0
+    "f": 0,
+    "na": 5
   },
   {
     "id": "f_te",
@@ -362,7 +404,8 @@ export const FOODS_DB = [
     "k": 0,
     "p": 0,
     "ch": 0,
-    "f": 0
+    "f": 0,
+    "na": 2
   },
   {
     "id": "f_jamaica",
@@ -373,7 +416,8 @@ export const FOODS_DB = [
     "k": 5,
     "p": 0,
     "ch": 1,
-    "f": 0
+    "f": 0,
+    "na": 5
   },
   {
     "id": "f_limonada",
@@ -384,7 +428,8 @@ export const FOODS_DB = [
     "k": 12,
     "p": 0,
     "ch": 3,
-    "f": 0
+    "f": 0,
+    "na": 5
   },
   {
     "id": "f_refresco",
@@ -395,7 +440,8 @@ export const FOODS_DB = [
     "k": 149,
     "p": 0,
     "ch": 39,
-    "f": 0
+    "f": 0,
+    "na": 45
   },
   {
     "id": "f_cerveza",
@@ -406,7 +452,8 @@ export const FOODS_DB = [
     "k": 153,
     "p": 1.6,
     "ch": 13,
-    "f": 0
+    "f": 0,
+    "na": 14
   },
   {
     "id": "f_tortilla_maiz",
@@ -417,7 +464,8 @@ export const FOODS_DB = [
     "k": 64,
     "p": 1.5,
     "ch": 13.5,
-    "f": 0.8
+    "f": 0.8,
+    "na": 13
   },
   {
     "id": "f_tortilla_nopal",
@@ -428,7 +476,8 @@ export const FOODS_DB = [
     "k": 22,
     "p": 0.8,
     "ch": 4.5,
-    "f": 0.2
+    "f": 0.2,
+    "na": 15
   },
   {
     "id": "f_tostada_horneada",
@@ -439,7 +488,8 @@ export const FOODS_DB = [
     "k": 45,
     "p": 1,
     "ch": 9.5,
-    "f": 0.4
+    "f": 0.4,
+    "na": 55
   },
   {
     "id": "f_tostada_frita",
@@ -450,7 +500,8 @@ export const FOODS_DB = [
     "k": 80,
     "p": 1.1,
     "ch": 10,
-    "f": 3.8
+    "f": 3.8,
+    "na": 85
   },
   {
     "id": "f_arroz_blanco",
@@ -461,7 +512,10 @@ export const FOODS_DB = [
     "k": 130,
     "p": 2.7,
     "ch": 28.2,
-    "f": 0.3
+    "f": 0.3,
+    "na": 1,
+    "state": "cocido",
+    "pairId": "f_arroz_crudo"
   },
   {
     "id": "f_arroz_rojo",
@@ -472,7 +526,8 @@ export const FOODS_DB = [
     "k": 155,
     "p": 3,
     "ch": 28,
-    "f": 3.2
+    "f": 3.2,
+    "na": 210
   },
   {
     "id": "f_arroz_integral",
@@ -483,7 +538,10 @@ export const FOODS_DB = [
     "k": 112,
     "p": 2.6,
     "ch": 23.5,
-    "f": 0.9
+    "f": 0.9,
+    "na": 5,
+    "state": "cocido",
+    "pairId": "f_arroz_int_crudo"
   },
   {
     "id": "f_avena",
@@ -494,7 +552,8 @@ export const FOODS_DB = [
     "k": 152,
     "p": 5.3,
     "ch": 27,
-    "f": 2.6
+    "f": 2.6,
+    "na": 2
   },
   {
     "id": "f_avena_cda",
@@ -505,7 +564,8 @@ export const FOODS_DB = [
     "k": 38,
     "p": 1.3,
     "ch": 6.7,
-    "f": 0.7
+    "f": 0.7,
+    "na": 1
   },
   {
     "id": "f_papa",
@@ -516,7 +576,10 @@ export const FOODS_DB = [
     "k": 87,
     "p": 1.9,
     "ch": 20,
-    "f": 0.1
+    "f": 0.1,
+    "na": 5,
+    "state": "cocido",
+    "pairId": "f_papa_cruda"
   },
   {
     "id": "f_camote",
@@ -527,7 +590,8 @@ export const FOODS_DB = [
     "k": 90,
     "p": 2,
     "ch": 20.7,
-    "f": 0.1
+    "f": 0.1,
+    "na": 36
   },
   {
     "id": "f_frijol_olla",
@@ -538,7 +602,10 @@ export const FOODS_DB = [
     "k": 115,
     "p": 7.6,
     "ch": 20.5,
-    "f": 0.5
+    "f": 0.5,
+    "na": 4,
+    "state": "cocido",
+    "pairId": "f_frijol_crudo"
   },
   {
     "id": "f_frijol_refrito",
@@ -549,7 +616,8 @@ export const FOODS_DB = [
     "k": 160,
     "p": 7.5,
     "ch": 20,
-    "f": 5.5
+    "f": 5.5,
+    "na": 390
   },
   {
     "id": "f_lentejas",
@@ -560,7 +628,10 @@ export const FOODS_DB = [
     "k": 116,
     "p": 9,
     "ch": 20,
-    "f": 0.4
+    "f": 0.4,
+    "na": 2,
+    "state": "cocido",
+    "pairId": "f_lenteja_cruda"
   },
   {
     "id": "f_garbanzo",
@@ -571,7 +642,8 @@ export const FOODS_DB = [
     "k": 135,
     "p": 7.3,
     "ch": 22.5,
-    "f": 2.2
+    "f": 2.2,
+    "na": 7
   },
   {
     "id": "f_quinoa",
@@ -582,7 +654,8 @@ export const FOODS_DB = [
     "k": 111,
     "p": 4.1,
     "ch": 19.7,
-    "f": 1.8
+    "f": 1.8,
+    "na": 7
   },
   {
     "id": "f_elote",
@@ -593,7 +666,8 @@ export const FOODS_DB = [
     "k": 77,
     "p": 2.6,
     "ch": 17,
-    "f": 1
+    "f": 1,
+    "na": 12
   },
   {
     "id": "f_pasta",
@@ -604,7 +678,10 @@ export const FOODS_DB = [
     "k": 110,
     "p": 4,
     "ch": 21.5,
-    "f": 0.6
+    "f": 0.6,
+    "na": 1,
+    "state": "cocido",
+    "pairId": "f_pasta_cruda"
   },
   {
     "id": "f_palomitas",
@@ -615,7 +692,8 @@ export const FOODS_DB = [
     "k": 38,
     "p": 1.2,
     "ch": 7.5,
-    "f": 0.5
+    "f": 0.5,
+    "na": 2
   },
   {
     "id": "f_galleta_arroz",
@@ -626,7 +704,8 @@ export const FOODS_DB = [
     "k": 35,
     "p": 0.7,
     "ch": 7.3,
-    "f": 0.3
+    "f": 0.3,
+    "na": 5
   },
   {
     "id": "f_bolillo",
@@ -637,7 +716,8 @@ export const FOODS_DB = [
     "k": 175,
     "p": 5.4,
     "ch": 35,
-    "f": 1.2
+    "f": 1.2,
+    "na": 310
   },
   {
     "id": "f_pan_caja",
@@ -648,7 +728,8 @@ export const FOODS_DB = [
     "k": 72,
     "p": 3,
     "ch": 13,
-    "f": 1.1
+    "f": 1.1,
+    "na": 135
   },
   {
     "id": "f_totopos",
@@ -659,7 +740,8 @@ export const FOODS_DB = [
     "k": 150,
     "p": 2,
     "ch": 19,
-    "f": 7.5
+    "f": 7.5,
+    "na": 165
   },
   {
     "id": "f_papaya",
@@ -670,7 +752,8 @@ export const FOODS_DB = [
     "k": 62,
     "p": 0.7,
     "ch": 15.7,
-    "f": 0.4
+    "f": 0.4,
+    "na": 12
   },
   {
     "id": "f_manzana",
@@ -681,7 +764,8 @@ export const FOODS_DB = [
     "k": 95,
     "p": 0.5,
     "ch": 25,
-    "f": 0.3
+    "f": 0.3,
+    "na": 2
   },
   {
     "id": "f_pera",
@@ -692,7 +776,8 @@ export const FOODS_DB = [
     "k": 101,
     "p": 0.6,
     "ch": 27,
-    "f": 0.2
+    "f": 0.2,
+    "na": 2
   },
   {
     "id": "f_platano",
@@ -703,7 +788,8 @@ export const FOODS_DB = [
     "k": 105,
     "p": 1.3,
     "ch": 27,
-    "f": 0.4
+    "f": 0.4,
+    "na": 1
   },
   {
     "id": "f_fresas",
@@ -714,7 +800,8 @@ export const FOODS_DB = [
     "k": 49,
     "p": 1,
     "ch": 11.7,
-    "f": 0.5
+    "f": 0.5,
+    "na": 2
   },
   {
     "id": "f_frutos_rojos",
@@ -725,7 +812,8 @@ export const FOODS_DB = [
     "k": 68,
     "p": 1.4,
     "ch": 16,
-    "f": 0.5
+    "f": 0.5,
+    "na": 2
   },
   {
     "id": "f_sandia",
@@ -736,7 +824,8 @@ export const FOODS_DB = [
     "k": 46,
     "p": 0.9,
     "ch": 11.5,
-    "f": 0.2
+    "f": 0.2,
+    "na": 2
   },
   {
     "id": "f_melon",
@@ -747,7 +836,8 @@ export const FOODS_DB = [
     "k": 54,
     "p": 1.3,
     "ch": 13,
-    "f": 0.3
+    "f": 0.3,
+    "na": 25
   },
   {
     "id": "f_pina",
@@ -758,7 +848,8 @@ export const FOODS_DB = [
     "k": 82,
     "p": 0.9,
     "ch": 21.6,
-    "f": 0.2
+    "f": 0.2,
+    "na": 2
   },
   {
     "id": "f_naranja",
@@ -769,7 +860,8 @@ export const FOODS_DB = [
     "k": 66,
     "p": 1.3,
     "ch": 16.5,
-    "f": 0.2
+    "f": 0.2,
+    "na": 1
   },
   {
     "id": "f_mandarina",
@@ -780,7 +872,8 @@ export const FOODS_DB = [
     "k": 47,
     "p": 0.7,
     "ch": 11.7,
-    "f": 0.3
+    "f": 0.3,
+    "na": 2
   },
   {
     "id": "f_guayaba",
@@ -791,7 +884,8 @@ export const FOODS_DB = [
     "k": 37,
     "p": 1.4,
     "ch": 7.9,
-    "f": 0.5
+    "f": 0.5,
+    "na": 1
   },
   {
     "id": "f_mango",
@@ -802,7 +896,8 @@ export const FOODS_DB = [
     "k": 99,
     "p": 1.4,
     "ch": 24.7,
-    "f": 0.6
+    "f": 0.6,
+    "na": 2
   },
   {
     "id": "f_uvas",
@@ -813,7 +908,8 @@ export const FOODS_DB = [
     "k": 104,
     "p": 1.1,
     "ch": 27,
-    "f": 0.2
+    "f": 0.2,
+    "na": 3
   },
   {
     "id": "f_kiwi",
@@ -824,7 +920,8 @@ export const FOODS_DB = [
     "k": 46,
     "p": 0.8,
     "ch": 11,
-    "f": 0.4
+    "f": 0.4,
+    "na": 2
   },
   {
     "id": "f_toronja",
@@ -835,7 +932,8 @@ export const FOODS_DB = [
     "k": 52,
     "p": 1,
     "ch": 13,
-    "f": 0.2
+    "f": 0.2,
+    "na": 0
   },
   {
     "id": "f_durazno",
@@ -846,7 +944,8 @@ export const FOODS_DB = [
     "k": 59,
     "p": 1.4,
     "ch": 14.3,
-    "f": 0.4
+    "f": 0.4,
+    "na": 0
   },
   {
     "id": "f_nopal",
@@ -857,7 +956,8 @@ export const FOODS_DB = [
     "k": 22,
     "p": 2,
     "ch": 4.8,
-    "f": 0.1
+    "f": 0.1,
+    "na": 31
   },
   {
     "id": "f_calabaza",
@@ -868,7 +968,8 @@ export const FOODS_DB = [
     "k": 27,
     "p": 1.8,
     "ch": 5,
-    "f": 0.4
+    "f": 0.4,
+    "na": 5
   },
   {
     "id": "f_chayote",
@@ -879,7 +980,8 @@ export const FOODS_DB = [
     "k": 38,
     "p": 1,
     "ch": 8,
-    "f": 0.5
+    "f": 0.5,
+    "na": 3
   },
   {
     "id": "f_espinaca",
@@ -890,7 +992,8 @@ export const FOODS_DB = [
     "k": 23,
     "p": 2.9,
     "ch": 3.6,
-    "f": 0.4
+    "f": 0.4,
+    "na": 79
   },
   {
     "id": "f_champinones",
@@ -901,7 +1004,8 @@ export const FOODS_DB = [
     "k": 22,
     "p": 3.1,
     "ch": 3.3,
-    "f": 0.3
+    "f": 0.3,
+    "na": 5
   },
   {
     "id": "f_pepino",
@@ -912,7 +1016,8 @@ export const FOODS_DB = [
     "k": 18,
     "p": 0.8,
     "ch": 4,
-    "f": 0.1
+    "f": 0.1,
+    "na": 2
   },
   {
     "id": "f_jicama",
@@ -923,7 +1028,8 @@ export const FOODS_DB = [
     "k": 49,
     "p": 0.9,
     "ch": 11.5,
-    "f": 0.1
+    "f": 0.1,
+    "na": 5
   },
   {
     "id": "f_jitomate",
@@ -934,7 +1040,8 @@ export const FOODS_DB = [
     "k": 22,
     "p": 1.1,
     "ch": 4.7,
-    "f": 0.2
+    "f": 0.2,
+    "na": 6
   },
   {
     "id": "f_brocoli",
@@ -945,7 +1052,8 @@ export const FOODS_DB = [
     "k": 52,
     "p": 3.7,
     "ch": 10.5,
-    "f": 0.6
+    "f": 0.6,
+    "na": 49
   },
   {
     "id": "f_ejotes",
@@ -956,7 +1064,8 @@ export const FOODS_DB = [
     "k": 44,
     "p": 2.4,
     "ch": 9.9,
-    "f": 0.3
+    "f": 0.3,
+    "na": 2
   },
   {
     "id": "f_zanahoria",
@@ -967,7 +1076,8 @@ export const FOODS_DB = [
     "k": 29,
     "p": 0.6,
     "ch": 6.7,
-    "f": 0.2
+    "f": 0.2,
+    "na": 48
   },
   {
     "id": "f_lechuga",
@@ -978,7 +1088,8 @@ export const FOODS_DB = [
     "k": 17,
     "p": 1.2,
     "ch": 3.3,
-    "f": 0.3
+    "f": 0.3,
+    "na": 8
   },
   {
     "id": "f_pimiento",
@@ -989,7 +1100,8 @@ export const FOODS_DB = [
     "k": 31,
     "p": 1.2,
     "ch": 7.2,
-    "f": 0.4
+    "f": 0.4,
+    "na": 4
   },
   {
     "id": "f_coliflor",
@@ -1000,7 +1112,8 @@ export const FOODS_DB = [
     "k": 29,
     "p": 2.3,
     "ch": 5.2,
-    "f": 0.6
+    "f": 0.6,
+    "na": 25
   },
   {
     "id": "f_esparragos",
@@ -1011,7 +1124,8 @@ export const FOODS_DB = [
     "k": 20,
     "p": 2.2,
     "ch": 3.7,
-    "f": 0.2
+    "f": 0.2,
+    "na": 2
   },
   {
     "id": "f_apio",
@@ -1022,7 +1136,8 @@ export const FOODS_DB = [
     "k": 16,
     "p": 0.7,
     "ch": 3,
-    "f": 0.2
+    "f": 0.2,
+    "na": 80
   },
   {
     "id": "f_pico_gallo",
@@ -1033,7 +1148,8 @@ export const FOODS_DB = [
     "k": 18,
     "p": 0.7,
     "ch": 4,
-    "f": 0.1
+    "f": 0.1,
+    "na": 12
   },
   {
     "id": "f_verdura_vapor",
@@ -1044,7 +1160,8 @@ export const FOODS_DB = [
     "k": 45,
     "p": 2.2,
     "ch": 9,
-    "f": 0.4
+    "f": 0.4,
+    "na": 25
   },
   {
     "id": "f_ensalada_verde",
@@ -1055,7 +1172,8 @@ export const FOODS_DB = [
     "k": 30,
     "p": 1.8,
     "ch": 5.5,
-    "f": 0.3
+    "f": 0.3,
+    "na": 18
   },
   {
     "id": "f_aguacate_cuarto",
@@ -1066,7 +1184,8 @@ export const FOODS_DB = [
     "k": 80,
     "p": 1,
     "ch": 4.3,
-    "f": 7.3
+    "f": 7.3,
+    "na": 4
   },
   {
     "id": "f_aguacate_medio",
@@ -1077,7 +1196,8 @@ export const FOODS_DB = [
     "k": 160,
     "p": 2,
     "ch": 8.5,
-    "f": 14.7
+    "f": 14.7,
+    "na": 7
   },
   {
     "id": "f_aceite_cdita",
@@ -1088,7 +1208,8 @@ export const FOODS_DB = [
     "k": 45,
     "p": 0,
     "ch": 0,
-    "f": 5
+    "f": 5,
+    "na": 0
   },
   {
     "id": "f_aceite_cda",
@@ -1099,7 +1220,8 @@ export const FOODS_DB = [
     "k": 120,
     "p": 0,
     "ch": 0,
-    "f": 13.5
+    "f": 13.5,
+    "na": 0
   },
   {
     "id": "f_almendras",
@@ -1110,7 +1232,8 @@ export const FOODS_DB = [
     "k": 70,
     "p": 2.5,
     "ch": 2.6,
-    "f": 6
+    "f": 6,
+    "na": 0
   },
   {
     "id": "f_nueces",
@@ -1121,7 +1244,8 @@ export const FOODS_DB = [
     "k": 78,
     "p": 1.8,
     "ch": 1.6,
-    "f": 7.8
+    "f": 7.8,
+    "na": 0
   },
   {
     "id": "f_cacahuate",
@@ -1132,7 +1256,8 @@ export const FOODS_DB = [
     "k": 115,
     "p": 5.1,
     "ch": 3.2,
-    "f": 9.8
+    "f": 9.8,
+    "na": 4
   },
   {
     "id": "f_crema_cacahuate",
@@ -1143,7 +1268,8 @@ export const FOODS_DB = [
     "k": 95,
     "p": 4,
     "ch": 3,
-    "f": 8
+    "f": 8,
+    "na": 5
   },
   {
     "id": "f_chia",
@@ -1154,7 +1280,8 @@ export const FOODS_DB = [
     "k": 58,
     "p": 2,
     "ch": 5,
-    "f": 3.7
+    "f": 3.7,
+    "na": 2
   },
   {
     "id": "f_linaza",
@@ -1165,7 +1292,8 @@ export const FOODS_DB = [
     "k": 53,
     "p": 1.8,
     "ch": 2.9,
-    "f": 4.2
+    "f": 4.2,
+    "na": 3
   },
   {
     "id": "f_pepitas",
@@ -1176,7 +1304,8 @@ export const FOODS_DB = [
     "k": 84,
     "p": 4.5,
     "ch": 1.6,
-    "f": 7.3
+    "f": 7.3,
+    "na": 3
   },
   {
     "id": "f_crema_acida",
@@ -1187,7 +1316,8 @@ export const FOODS_DB = [
     "k": 30,
     "p": 0.4,
     "ch": 0.6,
-    "f": 3
+    "f": 3,
+    "na": 12
   },
   {
     "id": "f_mayonesa",
@@ -1198,7 +1328,8 @@ export const FOODS_DB = [
     "k": 100,
     "p": 0.1,
     "ch": 0.2,
-    "f": 11
+    "f": 11,
+    "na": 95
   },
   {
     "id": "f_taco_pollo",
@@ -1209,7 +1340,8 @@ export const FOODS_DB = [
     "k": 148,
     "p": 17,
     "ch": 14,
-    "f": 2.6
+    "f": 2.6,
+    "na": 160
   },
   {
     "id": "f_taco_bistec",
@@ -1220,7 +1352,8 @@ export const FOODS_DB = [
     "k": 168,
     "p": 13.5,
     "ch": 13.5,
-    "f": 6.5
+    "f": 6.5,
+    "na": 280
   },
   {
     "id": "f_taco_pastor",
@@ -1231,7 +1364,8 @@ export const FOODS_DB = [
     "k": 175,
     "p": 10,
     "ch": 14,
-    "f": 8.5
+    "f": 8.5,
+    "na": 340
   },
   {
     "id": "f_taco_suadero",
@@ -1242,7 +1376,8 @@ export const FOODS_DB = [
     "k": 210,
     "p": 11,
     "ch": 13,
-    "f": 12.5
+    "f": 12.5,
+    "na": 320
   },
   {
     "id": "f_taco_canasta",
@@ -1253,7 +1388,8 @@ export const FOODS_DB = [
     "k": 160,
     "p": 4,
     "ch": 17,
-    "f": 8.5
+    "f": 8.5,
+    "na": 290
   },
   {
     "id": "f_quesadilla_comal",
@@ -1264,7 +1400,8 @@ export const FOODS_DB = [
     "k": 155,
     "p": 8,
     "ch": 14.5,
-    "f": 7.5
+    "f": 7.5,
+    "na": 195
   },
   {
     "id": "f_quesadilla_frita",
@@ -1275,7 +1412,8 @@ export const FOODS_DB = [
     "k": 360,
     "p": 11,
     "ch": 32,
-    "f": 21
+    "f": 21,
+    "na": 430
   },
   {
     "id": "f_chilaquiles_comal",
@@ -1286,7 +1424,8 @@ export const FOODS_DB = [
     "k": 340,
     "p": 32,
     "ch": 34,
-    "f": 8
+    "f": 8,
+    "na": 210
   },
   {
     "id": "f_chilaquiles_trad",
@@ -1297,7 +1436,8 @@ export const FOODS_DB = [
     "k": 640,
     "p": 30,
     "ch": 54,
-    "f": 33
+    "f": 33,
+    "na": 860
   },
   {
     "id": "f_caldo_pollo",
@@ -1308,7 +1448,8 @@ export const FOODS_DB = [
     "k": 275,
     "p": 34,
     "ch": 18,
-    "f": 6
+    "f": 6,
+    "na": 240
   },
   {
     "id": "f_caldo_tlalpeno",
@@ -1319,7 +1460,8 @@ export const FOODS_DB = [
     "k": 360,
     "p": 36,
     "ch": 28,
-    "f": 10
+    "f": 10,
+    "na": 310
   },
   {
     "id": "f_ceviche",
@@ -1330,7 +1472,8 @@ export const FOODS_DB = [
     "k": 165,
     "p": 26,
     "ch": 11,
-    "f": 2
+    "f": 2,
+    "na": 220
   },
   {
     "id": "f_tinga_pollo",
@@ -1341,7 +1484,8 @@ export const FOODS_DB = [
     "k": 215,
     "p": 34,
     "ch": 9,
-    "f": 4.5
+    "f": 4.5,
+    "na": 215
   },
   {
     "id": "f_picadillo_pollo",
@@ -1352,7 +1496,8 @@ export const FOODS_DB = [
     "k": 230,
     "p": 28,
     "ch": 14,
-    "f": 6.5
+    "f": 6.5,
+    "na": 240
   },
   {
     "id": "f_albondigas_pollo",
@@ -1363,7 +1508,8 @@ export const FOODS_DB = [
     "k": 245,
     "p": 30,
     "ch": 11,
-    "f": 8.5
+    "f": 8.5,
+    "na": 260
   },
   {
     "id": "f_sopa_lentejas",
@@ -1374,7 +1520,8 @@ export const FOODS_DB = [
     "k": 195,
     "p": 13,
     "ch": 32,
-    "f": 1.8
+    "f": 1.8,
+    "na": 220
   },
   {
     "id": "f_sopa_verduras",
@@ -1385,7 +1532,8 @@ export const FOODS_DB = [
     "k": 85,
     "p": 3,
     "ch": 16,
-    "f": 1
+    "f": 1,
+    "na": 140
   },
   {
     "id": "f_enfrijoladas",
@@ -1396,7 +1544,8 @@ export const FOODS_DB = [
     "k": 335,
     "p": 18,
     "ch": 46,
-    "f": 8.5
+    "f": 8.5,
+    "na": 290
   },
   {
     "id": "f_huevo_mexicana",
@@ -1407,7 +1556,8 @@ export const FOODS_DB = [
     "k": 210,
     "p": 13.5,
     "ch": 6,
-    "f": 14.5
+    "f": 14.5,
+    "na": 165
   },
   {
     "id": "f_tamal",
@@ -1418,7 +1568,8 @@ export const FOODS_DB = [
     "k": 390,
     "p": 10,
     "ch": 46,
-    "f": 18
+    "f": 18,
+    "na": 620
   },
   {
     "id": "f_gordita",
@@ -1429,7 +1580,8 @@ export const FOODS_DB = [
     "k": 430,
     "p": 13,
     "ch": 42,
-    "f": 23
+    "f": 23,
+    "na": 590
   },
   {
     "id": "f_gelatina_light",
@@ -1440,7 +1592,8 @@ export const FOODS_DB = [
     "k": 10,
     "p": 1.5,
     "ch": 0.5,
-    "f": 0
+    "f": 0,
+    "na": 55
   },
   {
     "id": "f_salsa_casera",
@@ -1451,7 +1604,8 @@ export const FOODS_DB = [
     "k": 10,
     "p": 0.4,
     "ch": 2,
-    "f": 0.1
+    "f": 0.1,
+    "na": 15
   },
   {
     "id": "f_guacamole",
@@ -1462,7 +1616,8 @@ export const FOODS_DB = [
     "k": 55,
     "p": 0.7,
     "ch": 3,
-    "f": 4.8
+    "f": 4.8,
+    "na": 18
   },
   {
     "id": "f_miel",
@@ -1473,7 +1628,8 @@ export const FOODS_DB = [
     "k": 21,
     "p": 0,
     "ch": 5.8,
-    "f": 0
+    "f": 0,
+    "na": 0
   },
   {
     "id": "f_cacao",
@@ -1484,14 +1640,747 @@ export const FOODS_DB = [
     "k": 14,
     "p": 1.2,
     "ch": 3.4,
-    "f": 0.8
+    "f": 0.8,
+    "na": 1
+  },
+  {
+    "id": "f_claras_liq",
+    "n": "Claras de huevo líquidas (envase)",
+    "c": "Proteína",
+    "u": "½ taza (120g)",
+    "g": 120,
+    "k": 60,
+    "p": 13,
+    "ch": 0.8,
+    "f": 0,
+    "na": 199
+  },
+  {
+    "id": "f_pollo_rostizado",
+    "n": "Pollo rostizado (pechuga sin piel)",
+    "c": "Proteína",
+    "u": "100 g",
+    "g": 100,
+    "k": 180,
+    "p": 29,
+    "ch": 0,
+    "f": 6.5,
+    "na": 380
+  },
+  {
+    "id": "f_pollo_empanizado",
+    "n": "Milanesa de pollo empanizada (referencia)",
+    "c": "Proteína",
+    "u": "pieza (130g)",
+    "g": 130,
+    "k": 320,
+    "p": 28,
+    "ch": 18,
+    "f": 15,
+    "na": 540
+  },
+  {
+    "id": "f_carne_asada",
+    "n": "Carne asada de res (diezmillo/sirloin)",
+    "c": "Proteína",
+    "u": "100 g",
+    "g": 100,
+    "k": 235,
+    "p": 26,
+    "ch": 0,
+    "f": 14,
+    "na": 180
+  },
+  {
+    "id": "f_proteina_veg",
+    "n": "Proteína vegetal en polvo (sin azúcar)",
+    "c": "Proteína",
+    "u": "scoop (32g)",
+    "g": 32,
+    "k": 125,
+    "p": 22,
+    "ch": 4,
+    "f": 2,
+    "na": 180
+  },
+  {
+    "id": "f_barra_prot",
+    "n": "Barrita de proteína (baja en azúcar)",
+    "c": "Snack",
+    "u": "pieza (60g)",
+    "g": 60,
+    "k": 200,
+    "p": 20,
+    "ch": 21,
+    "f": 7,
+    "na": 195
+  },
+  {
+    "id": "f_queso_fresco",
+    "n": "Queso fresco bajo en grasa",
+    "c": "Proteína",
+    "u": "rebanada (40g)",
+    "g": 40,
+    "k": 96,
+    "p": 7,
+    "ch": 1,
+    "f": 7,
+    "na": 185
+  },
+  {
+    "id": "f_queso_manchego",
+    "n": "Queso manchego (referencia)",
+    "c": "Proteína",
+    "u": "rebanada (30g)",
+    "g": 30,
+    "k": 115,
+    "p": 7.5,
+    "ch": 0.5,
+    "f": 9.2,
+    "na": 215
+  },
+  {
+    "id": "f_queso_mozzarella",
+    "n": "Queso mozzarella ligero",
+    "c": "Proteína",
+    "u": "porción (30g)",
+    "g": 30,
+    "k": 85,
+    "p": 7.2,
+    "ch": 1,
+    "f": 5.5,
+    "na": 175
+  },
+  {
+    "id": "f_sardinas",
+    "n": "Sardinas en salsa de tomate (escurridas)",
+    "c": "Proteína",
+    "u": "100 g",
+    "g": 100,
+    "k": 185,
+    "p": 21,
+    "ch": 1,
+    "f": 10.5,
+    "na": 410
+  },
+  {
+    "id": "f_atun_agua",
+    "n": "Atún en agua escurrido (1 lata)",
+    "c": "Proteína",
+    "u": "lata (100g)",
+    "g": 100,
+    "k": 116,
+    "p": 25.5,
+    "ch": 0,
+    "f": 0.8,
+    "na": 290
+  },
+  {
+    "id": "f_leche_deslact",
+    "n": "Leche deslactosada light",
+    "c": "Lácteo",
+    "u": "taza (240ml)",
+    "g": 240,
+    "k": 92,
+    "p": 8,
+    "ch": 12,
+    "f": 1.2,
+    "na": 105
+  },
+  {
+    "id": "f_leche_soya",
+    "n": "Bebida de soya sin azúcar",
+    "c": "Lácteo",
+    "u": "taza (240ml)",
+    "g": 240,
+    "k": 80,
+    "p": 7,
+    "ch": 4,
+    "f": 4,
+    "na": 95
+  },
+  {
+    "id": "f_yogur_bebible",
+    "n": "Yogur bebible natural sin azúcar",
+    "c": "Lácteo",
+    "u": "botella (220g)",
+    "g": 220,
+    "k": 115,
+    "p": 9,
+    "ch": 12,
+    "f": 3,
+    "na": 95
+  },
+  {
+    "id": "f_cafe_leche",
+    "n": "Café con leche light (sin azúcar)",
+    "c": "Bebida",
+    "u": "taza (260ml)",
+    "g": 260,
+    "k": 45,
+    "p": 4,
+    "ch": 6,
+    "f": 0.4,
+    "na": 55
+  },
+  {
+    "id": "f_electrolitos",
+    "n": "Suero / Electrolitos sin azúcar",
+    "c": "Bebida",
+    "u": "botella (625ml)",
+    "g": 625,
+    "k": 0,
+    "p": 0,
+    "ch": 0,
+    "f": 0,
+    "na": 320
+  },
+  {
+    "id": "f_horchata",
+    "n": "Agua de horchata (referencia)",
+    "c": "Bebida",
+    "u": "vaso (300ml)",
+    "g": 300,
+    "k": 185,
+    "p": 2,
+    "ch": 38,
+    "f": 3,
+    "na": 35
+  },
+  {
+    "id": "f_jugo_naranja",
+    "n": "Jugo de naranja natural (referencia)",
+    "c": "Bebida",
+    "u": "vaso (250ml)",
+    "g": 250,
+    "k": 112,
+    "p": 1.7,
+    "ch": 26,
+    "f": 0.5,
+    "na": 3
+  },
+  {
+    "id": "f_tortilla_harina",
+    "n": "Tortilla de harina integral (referencia)",
+    "c": "Carbohidrato",
+    "u": "pieza (35g)",
+    "g": 35,
+    "k": 105,
+    "p": 3,
+    "ch": 18,
+    "f": 2.5,
+    "na": 210
+  },
+  {
+    "id": "f_pan_pita",
+    "n": "Pan pita integral (referencia)",
+    "c": "Carbohidrato",
+    "u": "pieza (55g)",
+    "g": 55,
+    "k": 145,
+    "p": 5.5,
+    "ch": 29,
+    "f": 1.2,
+    "na": 265
+  },
+  {
+    "id": "f_pan_tostado",
+    "n": "Pan tostado integral (referencia)",
+    "c": "Carbohidrato",
+    "u": "pieza (16g)",
+    "g": 16,
+    "k": 62,
+    "p": 2.2,
+    "ch": 11.5,
+    "f": 0.9,
+    "na": 85
+  },
+  {
+    "id": "f_platano_macho",
+    "n": "Plátano macho cocido o asado",
+    "c": "Carbohidrato",
+    "u": "½ pieza (90g)",
+    "g": 90,
+    "k": 110,
+    "p": 1.1,
+    "ch": 28,
+    "f": 0.3,
+    "na": 4
+  },
+  {
+    "id": "f_galletas_marias",
+    "n": "Galletas Marías (referencia)",
+    "c": "Snack",
+    "u": "5 piezas (25g)",
+    "g": 25,
+    "k": 110,
+    "p": 2,
+    "ch": 19.5,
+    "f": 2.5,
+    "na": 105
+  },
+  {
+    "id": "f_hotcake_avena",
+    "n": "Hotcake de avena casero (sin miel)",
+    "c": "Carbohidrato",
+    "u": "pieza (65g)",
+    "g": 65,
+    "k": 115,
+    "p": 6.5,
+    "ch": 16,
+    "f": 2.5,
+    "na": 115
+  },
+  {
+    "id": "f_granola",
+    "n": "Granola baja en azúcar",
+    "c": "Carbohidrato",
+    "u": "¼ taza (30g)",
+    "g": 30,
+    "k": 135,
+    "p": 3.5,
+    "ch": 18,
+    "f": 5.5,
+    "na": 35
+  },
+  {
+    "id": "f_chocolate_amargo",
+    "n": "Chocolate amargo 70%+ cacao",
+    "c": "Snack",
+    "u": "2 cuadritos (15g)",
+    "g": 15,
+    "k": 88,
+    "p": 1.2,
+    "ch": 6.5,
+    "f": 6.5,
+    "na": 3
+  },
+  {
+    "id": "f_crema_almendra",
+    "n": "Crema de almendra 100% natural",
+    "c": "Grasa buena",
+    "u": "cda (16g)",
+    "g": 16,
+    "k": 98,
+    "p": 3.4,
+    "ch": 3,
+    "f": 8.8,
+    "na": 2
+  },
+  {
+    "id": "f_mantequilla",
+    "n": "Mantequilla natural",
+    "c": "Grasa",
+    "u": "cdita (5g)",
+    "g": 5,
+    "k": 36,
+    "p": 0,
+    "ch": 0,
+    "f": 4.1,
+    "na": 32
+  },
+  {
+    "id": "f_ajonjoli",
+    "n": "Ajonjolí tostado",
+    "c": "Grasa buena",
+    "u": "cda (9g)",
+    "g": 9,
+    "k": 52,
+    "p": 1.6,
+    "ch": 2.1,
+    "f": 4.5,
+    "na": 1
+  },
+  {
+    "id": "f_ranch",
+    "n": "Aderezo Ranch / César (referencia)",
+    "c": "Salsa",
+    "u": "cda (15ml)",
+    "g": 15,
+    "k": 73,
+    "p": 0.3,
+    "ch": 1,
+    "f": 7.5,
+    "na": 165
+  },
+  {
+    "id": "f_pozole_pollo",
+    "n": "Pozole rojo/blanco de pollo (tazón mediano)",
+    "c": "Platillo",
+    "u": "tazón (450ml)",
+    "g": 450,
+    "k": 340,
+    "p": 31,
+    "ch": 38,
+    "f": 6.5,
+    "na": 680
+  },
+  {
+    "id": "f_caldo_res",
+    "n": "Caldo de res con verduras (desgrasado)",
+    "c": "Platillo",
+    "u": "tazón (450ml)",
+    "g": 450,
+    "k": 310,
+    "p": 28,
+    "ch": 24,
+    "f": 11,
+    "na": 360
+  },
+  {
+    "id": "f_tacos_barbacoa",
+    "n": "Taco de barbacoa (maciza, 1 tortilla)",
+    "c": "Platillo",
+    "u": "taco",
+    "g": 85,
+    "k": 185,
+    "p": 15,
+    "ch": 13.5,
+    "f": 7.5,
+    "na": 310
+  },
+  {
+    "id": "f_tacos_carnitas",
+    "n": "Taco de carnitas (maciza)",
+    "c": "Platillo",
+    "u": "taco",
+    "g": 85,
+    "k": 220,
+    "p": 14,
+    "ch": 13.5,
+    "f": 12,
+    "na": 330
+  },
+  {
+    "id": "f_tacos_dorados",
+    "n": "Taco dorado de pollo (frito)",
+    "c": "Platillo",
+    "u": "pieza",
+    "g": 70,
+    "k": 175,
+    "p": 10,
+    "ch": 14,
+    "f": 8.5,
+    "na": 270
+  },
+  {
+    "id": "f_mollete",
+    "n": "Mollete (½ bolillo + frijol + queso)",
+    "c": "Platillo",
+    "u": "pieza",
+    "g": 120,
+    "k": 275,
+    "p": 12,
+    "ch": 34,
+    "f": 10,
+    "na": 520
+  },
+  {
+    "id": "f_sincronizada",
+    "n": "Sincronizada (2 tortillas + jamón + queso)",
+    "c": "Platillo",
+    "u": "pieza",
+    "g": 130,
+    "k": 320,
+    "p": 18,
+    "ch": 34,
+    "f": 12,
+    "na": 620
+  },
+  {
+    "id": "f_hamburguesa",
+    "n": "Hamburguesa sencilla (referencia)",
+    "c": "Platillo",
+    "u": "pieza",
+    "g": 210,
+    "k": 490,
+    "p": 26,
+    "ch": 42,
+    "f": 24,
+    "na": 890
+  },
+  {
+    "id": "f_pizza",
+    "n": "Rebanada de pizza de pepperoni (referencia)",
+    "c": "Platillo",
+    "u": "rebanada",
+    "g": 110,
+    "k": 295,
+    "p": 12,
+    "ch": 34,
+    "f": 12,
+    "na": 640
+  },
+  {
+    "id": "f_ensalada_cesar_pollo",
+    "n": "Ensalada César con pollo asado (aderezo aparte)",
+    "c": "Platillo",
+    "u": "plato (300g)",
+    "g": 300,
+    "k": 345,
+    "p": 36,
+    "ch": 14,
+    "f": 16,
+    "na": 420
+  },
+  {
+    "id": "f_huevo_estrellado",
+    "n": "Huevo estrellado (con ½ cdita aceite)",
+    "c": "Platillo",
+    "u": "pieza",
+    "g": 53,
+    "k": 94,
+    "p": 6.3,
+    "ch": 0.4,
+    "f": 7.3,
+    "na": 72
+  },
+  {
+    "id": "f_arroz_crudo",
+    "n": "Arroz blanco crudo (en seco)",
+    "c": "Carbohidrato",
+    "u": "100 g",
+    "g": 100,
+    "k": 365,
+    "p": 7.1,
+    "ch": 80.0,
+    "f": 0.7,
+    "na": 5,
+    "state": "crudo",
+    "pairId": "f_arroz_blanco"
+  },
+  {
+    "id": "f_arroz_int_crudo",
+    "n": "Arroz integral crudo (en seco)",
+    "c": "Carbohidrato",
+    "u": "100 g",
+    "g": 100,
+    "k": 367,
+    "p": 7.5,
+    "ch": 76.2,
+    "f": 3.2,
+    "na": 5,
+    "state": "crudo",
+    "pairId": "f_arroz_integral"
+  },
+  {
+    "id": "f_res_cruda",
+    "n": "Bistec / pulpa de res magra cruda",
+    "c": "Proteína",
+    "u": "100 g",
+    "g": 100,
+    "k": 143,
+    "p": 21.4,
+    "ch": 0,
+    "f": 5.7,
+    "na": 60,
+    "state": "crudo",
+    "pairId": "f_bistec_res"
+  },
+  {
+    "id": "f_pescado_crudo",
+    "n": "Filete de pescado blanco crudo",
+    "c": "Proteína",
+    "u": "100 g",
+    "g": 100,
+    "k": 96,
+    "p": 20.1,
+    "ch": 0,
+    "f": 1.7,
+    "na": 52,
+    "state": "crudo",
+    "pairId": "f_pescado_blanco"
+  },
+  {
+    "id": "f_pavo_crudo",
+    "n": "Pechuga de pavo cruda",
+    "c": "Proteína",
+    "u": "100 g",
+    "g": 100,
+    "k": 111,
+    "p": 23.7,
+    "ch": 0,
+    "f": 1.5,
+    "na": 48,
+    "state": "crudo",
+    "pairId": "f_pavo_pechuga"
+  },
+  {
+    "id": "f_pasta_cruda",
+    "n": "Pasta seca cruda (espagueti/fideo)",
+    "c": "Carbohidrato",
+    "u": "100 g",
+    "g": 100,
+    "k": 371,
+    "p": 13.0,
+    "ch": 74.7,
+    "f": 1.5,
+    "na": 6,
+    "state": "crudo",
+    "pairId": "f_pasta"
+  },
+  {
+    "id": "f_frijol_crudo",
+    "n": "Frijol seco crudo",
+    "c": "Leguminosa",
+    "u": "100 g",
+    "g": 100,
+    "k": 341,
+    "p": 21.6,
+    "ch": 62.4,
+    "f": 1.4,
+    "na": 12,
+    "state": "crudo",
+    "pairId": "f_frijol_olla"
+  },
+  {
+    "id": "f_lenteja_cruda",
+    "n": "Lenteja seca cruda",
+    "c": "Leguminosa",
+    "u": "100 g",
+    "g": 100,
+    "k": 352,
+    "p": 24.6,
+    "ch": 63.4,
+    "f": 1.1,
+    "na": 6,
+    "state": "crudo",
+    "pairId": "f_lentejas"
+  },
+  {
+    "id": "f_papa_cruda",
+    "n": "Papa cruda (con cáscara)",
+    "c": "Carbohidrato",
+    "u": "100 g",
+    "g": 100,
+    "k": 77,
+    "p": 2.0,
+    "ch": 17.5,
+    "f": 0.1,
+    "na": 6,
+    "state": "crudo",
+    "pairId": "f_papa"
+  },
+  {
+    "id": "f_sal_pizca",
+    "n": "Sal de mesa (¼ cdita / pizca)",
+    "c": "Extra",
+    "u": "¼ cdita (1.5g)",
+    "g": 1.5,
+    "k": 0,
+    "p": 0,
+    "ch": 0,
+    "f": 0,
+    "na": 580
+  },
+  {
+    "id": "f_consome_pollo",
+    "n": "Consomé de pollo en polvo (referencia)",
+    "c": "Extra",
+    "u": "cdita (5g)",
+    "g": 5,
+    "k": 12,
+    "p": 0.4,
+    "ch": 1.4,
+    "f": 0.5,
+    "na": 1100
+  },
+  {
+    "id": "f_salsa_soya",
+    "n": "Salsa de soya regular (referencia)",
+    "c": "Salsa",
+    "u": "cda (15ml)",
+    "g": 15,
+    "k": 9,
+    "p": 1.3,
+    "ch": 0.8,
+    "f": 0,
+    "na": 879
+  },
+  {
+    "id": "f_salsa_valentina",
+    "n": "Salsa picante embotellada (Valentina/similar)",
+    "c": "Salsa",
+    "u": "cda (15g)",
+    "g": 15,
+    "k": 5,
+    "p": 0,
+    "ch": 1.0,
+    "f": 0,
+    "na": 310
+  },
+  {
+    "id": "f_tajin",
+    "n": "Chile en polvo con sal (Tajín/Miguelito)",
+    "c": "Extra",
+    "u": "cdita (3g)",
+    "g": 3,
+    "k": 5,
+    "p": 0,
+    "ch": 1.0,
+    "f": 0,
+    "na": 570
   }
 ];
 
-export const FOOD_CATEGORIES = ['Todos', 'Proteína', 'Carbohidrato', 'Verdura', 'Fruta', 'Lácteo', 'Grasa buena', 'Leguminosa', 'Platillo', 'Snack', 'Bebida'];
+export const FOOD_CATEGORIES = ['Todos', 'Mis alimentos', 'Proteína', 'Carbohidrato', 'Verdura', 'Fruta', 'Lácteo', 'Grasa buena', 'Leguminosa', 'Platillo', 'Snack', 'Bebida', 'Salsa', 'Extra'];
 
-export function findFoodById(id) {
-  return FOODS_DB.find(f => f.id === id) || null;
+export const COOKING_OIL_OPTS = [
+  { id: 'none',     label: 'Sin grasa',    short: 'Sin aceite', kcal: 0,   fat: 0 },
+  { id: 'spray',    label: 'Spray',        short: 'Spray',      kcal: 10,  fat: 1 },
+  { id: 'half_tsp', label: '½ cdita',      short: '½ cdita ac.', kcal: 22, fat: 2.5 },
+  { id: 'one_tsp',  label: '1 cdita',      short: '1 cdita ac.', kcal: 45, fat: 5 },
+  { id: 'one_tbsp', label: '1 cda',        short: '1 cda ac.',   kcal: 120, fat: 13.5 }
+];
+
+export const COOKING_SALT_OPTS = [
+  { id: 'none',     label: 'Sin sal',      short: '',           na: 0 },
+  { id: 'pinch',    label: 'Pizca (¼ cdita)', short: '+pizca sal', na: 580 },
+  { id: 'half_tsp', label: '½ cdita sal',  short: '+½ cdita sal', na: 1150 },
+  { id: 'consome',  label: 'Consomé/Soya', short: '+consomé',   na: 950 }
+];
+
+const FOOD_SYNONYMS = {
+  yogurt: 'yogur',
+  yoghurt: 'yogur',
+  huevos: 'huevo',
+  claras: 'clara',
+  tortillas: 'tortilla',
+  tostadas: 'tostada',
+  frijol: 'frijoles',
+  lenteja: 'lentejas',
+  garbanzos: 'garbanzo',
+  manzanas: 'manzana',
+  platanos: 'platano',
+  banana: 'platano',
+  palta: 'aguacate',
+  batata: 'camote',
+  calabacitas: 'calabacita',
+  calabaza: 'calabacita',
+  nopales: 'nopal',
+  espinacas: 'espinaca',
+  champinon: 'champinones',
+  tomate: 'jitomate',
+  prote: 'proteina',
+  licuado: 'whey',
+  carne: 'bistec',
+  tacos: 'taco',
+  quesadillas: 'quesadilla',
+  almendra: 'almendras',
+  nuez: 'nueces',
+  cacahuates: 'cacahuate',
+  fresa: 'fresas',
+  uva: 'uvas',
+  sodio: 'sal',
+  knorr: 'consome',
+  maggi: 'soya',
+  cruda: 'crudo',
+  seco: 'crudo',
+  seca: 'crudo'
+};
+
+export function findFoodById(id, customFoods = []) {
+  return (customFoods || []).find(f => f.id === id) || FOODS_DB.find(f => f.id === id) || null;
 }
 
 export function normalizeText(str) {
@@ -1501,24 +2390,86 @@ export function normalizeText(str) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-export function searchFoods(query, cat = 'Todos') {
+export function searchFoods(query, cat = 'Todos', customFoods = [], freqMap = {}) {
+  const all = [
+    ...(Array.isArray(customFoods) ? customFoods.map(f => ({ ...f, isCustom: true })) : []),
+    ...FOODS_DB
+  ];
   const q = normalizeText(query).trim();
-  const terms = q ? q.split(/\s+/).filter(Boolean) : [];
-  return FOODS_DB.filter(f => {
-    if (cat && cat !== 'Todos' && f.c !== cat) return false;
-    if (!terms.length) return true;
-    const hay = normalizeText(f.n + ' ' + f.c + ' ' + f.u);
-    return terms.every(t => hay.includes(t));
+  const rawTerms = q ? q.split(/\s+/).filter(Boolean) : [];
+
+  const filtered = all.filter(f => {
+    if (cat === 'Mis alimentos') {
+      if (!f.isCustom) return false;
+    } else if (cat && cat !== 'Todos' && f.c !== cat) {
+      return false;
+    }
+    if (!rawTerms.length) return true;
+    const hay = normalizeText(f.n + ' ' + f.c + ' ' + f.u + ' ' + (f.state || ''));
+    return rawTerms.every(t => {
+      if (hay.includes(t)) return true;
+      const syn = FOOD_SYNONYMS[t];
+      if (syn && hay.includes(syn)) return true;
+      if (t.length > 4 && t.endsWith('s') && hay.includes(t.slice(0, -1))) return true;
+      return false;
+    });
   });
+
+  filtered.sort((a, b) => {
+    const freqA = Number(freqMap?.[a.id]) || 0;
+    const freqB = Number(freqMap?.[b.id]) || 0;
+    if (q) {
+      const na = normalizeText(a.n);
+      const nb = normalizeText(b.n);
+      const startsA = na.startsWith(q) || (FOOD_SYNONYMS[q] && na.startsWith(FOOD_SYNONYMS[q])) ? 1 : 0;
+      const startsB = nb.startsWith(q) || (FOOD_SYNONYMS[q] && nb.startsWith(FOOD_SYNONYMS[q])) ? 1 : 0;
+      if (startsA !== startsB) return startsB - startsA;
+    }
+    if (freqA !== freqB) return freqB - freqA;
+    if (Boolean(a.isCustom) !== Boolean(b.isCustom)) return a.isCustom ? -1 : 1;
+    return 0;
+  });
+
+  return filtered;
 }
 
-export function computeFoodMacros(food, amount, mode = 'unit') {
+export function computeAtwaterKcal(prot, carbs, fat) {
+  const p = Math.max(0, Number(prot) || 0);
+  const c = Math.max(0, Number(carbs) || 0);
+  const f = Math.max(0, Number(fat) || 0);
+  return Math.round(p * 4 + c * 4 + f * 9);
+}
+
+export function getOilOpt(id) {
+  return COOKING_OIL_OPTS.find(o => o.id === id) || COOKING_OIL_OPTS[0];
+}
+
+export function getSaltOpt(id) {
+  return COOKING_SALT_OPTS.find(o => o.id === id) || COOKING_SALT_OPTS[0];
+}
+
+export function computeFoodMacros(food, amount, mode = 'unit', oilOptId = 'none', saltOptId = 'none') {
   const val = Math.max(0, Number(amount) || 0);
-  const ratio = mode === 'grams' ? (val / Math.max(1, food.g || 100)) : val;
+  const ratio = mode === 'grams' ? (val / Math.max(0.1, Number(food.g) || 100)) : val;
+  const oil = getOilOpt(oilOptId);
+  const salt = getSaltOpt(saltOptId);
+
+  const rawKcal = (Number(food.k) || 0) * ratio + oil.kcal;
+  const rawProt = (Number(food.p) || 0) * ratio;
+  const rawCarbs = (Number(food.ch) || 0) * ratio;
+  const rawFat = (Number(food.f) || 0) * ratio + oil.fat;
+  const rawNa = (Number(food.na) || 0) * ratio + salt.na;
+
   return {
-    kcal: Math.round(food.k * ratio),
-    prot: Math.round(food.p * ratio * 10) / 10,
-    carbs: Math.round(food.ch * ratio * 10) / 10,
-    fat: Math.round(food.f * ratio * 10) / 10
+    rawKcal,
+    rawProt,
+    rawCarbs,
+    rawFat,
+    rawNa,
+    kcal: Math.round(rawKcal),
+    prot: Math.round(rawProt * 10) / 10,
+    carbs: Math.round(rawCarbs * 10) / 10,
+    fat: Math.round(rawFat * 10) / 10,
+    sodium: Math.round(rawNa)
   };
 }
