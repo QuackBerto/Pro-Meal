@@ -2962,7 +2962,7 @@ async function handleImageSelected(e) {
   if (!file) return;
   try {
     // Mayor nitidez (1200px @ 0.84) para ver brillo de aceite, grosor de porciones y letras pequeñas
-    const { dataUrl, base64 } = await compressImageToBase64(file, 1024, 0.78);
+    const { dataUrl, base64 } = await compressImageToBase64(file, 896, 0.74);
     document.getElementById('scanPreviewImg').src = dataUrl;
     document.getElementById('scanPreviewImg').classList.remove('hidden');
     document.getElementById('scanPlaceholder').classList.add('hidden');
@@ -3114,7 +3114,7 @@ async function analyzeWithGemini(base64, overrideNote) {
     ? { origin: state.scanOrigin, oil: state.scanOil, note: preNote }
     : { note: preNote };
   const catalog = state.scanMode === 'meal'
-    ? [...state.customFoods, ...FOODS_DB].map(f => ({ id: f.id, n: f.n, g: f.g }))
+    ? [...state.customFoods, ...FOODS_DB].map(f => ({ id: f.id, n: f.n.replace(/\s*\([^)]*\)/g, '').trim() }))
     : [];
 
   try {
