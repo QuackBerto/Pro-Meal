@@ -94,7 +94,7 @@ function compressImageToBase64(file, maxDim = 900, quality = 0.72) {
 }
 
 const state = {
-  gasUrl: DEFAULT_GAS_URL,
+  gasUrl: localStorage.getItem('nutri_gas_url') || DEFAULT_GAS_URL,
   users: loadMergedUsers(),
   currentUserId: null,
   authTab: 'login',
@@ -1808,7 +1808,8 @@ async function parseMealWithExactDB() {
     state.parsedVoiceItems = items;
     renderParsedVoicePreview(data.parsed.nota || '');
   } catch (err) {
-    toast('No se pudo traducir; prueba buscar en la pestaña Buscar');
+    const msg = err?.message ? `Error IA: ${err.message}` : 'No se pudo traducir; revisa tu conexión o API Key';
+    toast(msg);
   } finally {
     btn.textContent = '✨ Traducir a Base Exacta';
     btn.disabled = false;
@@ -2423,7 +2424,7 @@ async function runDayCloserAI() {
           <button onclick="window.app.pickRecipeForMeal('${escapeJsStr(op.titulo)}','${momento}',${op.kcal || 0},${op.prot || 0},${op.carbs || 0},${op.fat || 0},${op.sodium || 0}); window.app.closeDayCloserModal();" class="pressable w-full btn-emerald py-2.5 rounded-xl text-xs font-bold">+ Registrar en ${momento} (${op.kcal} cal)</button>
         </div>`).join('')}`;
     resBox.classList.remove('hidden');
-  } catch { toast('Error consultando la IA'); }
+  } catch (err) { toast(err?.message ? `Error IA: ${err.message}` : 'Error consultando la IA'); }
   finally { btn.textContent = '✨ Sugerir 2 opciones exactas'; btn.disabled = false; }
 }
 
@@ -2461,8 +2462,8 @@ async function runEatingOutAI(presetPlace) {
             <button onclick="window.app.pickRecipeForMeal('${escapeJsStr(op.nombre)}','Comida',${op.kcal || 0},${op.prot || 0},${op.carbs || 0},${op.fat || 0},${op.sodium || 0}); window.app.closeEatingOutModal();" class="pressable w-full btn-primary py-2 rounded-xl text-xs font-bold">+ Registrar si pido esto</button>
           </div>`).join('')}
       </div>`;
-  } catch {
-    box.innerHTML = '<p class="text-xs text-rose-400 text-center py-3">No se pudo consultar la IA.</p>';
+  } catch (err) {
+    box.innerHTML = `<p class="text-xs text-rose-400 text-center py-3">Error IA: ${escapeHtml(err?.message || 'No se pudo consultar la IA.')}</p>`;
   }
 }
 
@@ -2506,7 +2507,7 @@ async function runBatchPlanAI() {
       </div>
       ${(p.compras || []).length ? `<button onclick="window.app.applyBatchPlanToShopping()" class="pressable w-full btn-emerald py-3 rounded-xl text-xs sm:text-sm font-bold">🛒 Enviar ${(p.compras || []).length} productos a mi Súper ($)</button>` : ''}`;
     box.classList.remove('hidden');
-  } catch { toast('Error armando el plan batch'); }
+  } catch (err) { toast(err?.message ? `Error IA: ${err.message}` : 'Error armando el plan batch'); }
   finally { btn.textContent = '✨ Armar Menú y Compras'; btn.disabled = false; }
 }
 
@@ -2761,7 +2762,7 @@ async function generateWeeklyReport() {
           ${sugGoal && sugGoal !== currGoal ? `<button onclick="window.app.applySuggestedKcalGoal(${sugGoal})" class="pressable px-3 py-2 rounded-xl btn-primary text-xs font-bold shrink-0">Aplicar</button>` : ''}
         </div>` : ''}`;
     box.classList.remove('hidden');
-  } catch { toast('Error generando reporte'); }
+  } catch (err) { toast(err?.message ? `Error IA: ${err.message}` : 'Error generando reporte'); }
   finally { btn.disabled = false; }
 }
 
@@ -2961,7 +2962,7 @@ async function handleImageSelected(e) {
   if (!file) return;
   try {
     // Mayor nitidez (1200px @ 0.84) para ver brillo de aceite, grosor de porciones y letras pequeñas
-    const { dataUrl, base64 } = await compressImageToBase64(file, 1200, 0.84);
+    const { dataUrl, base64 } = await compressImageToBase64(file, 1024, 0.78);
     document.getElementById('scanPreviewImg').src = dataUrl;
     document.getElementById('scanPreviewImg').classList.remove('hidden');
     document.getElementById('scanPlaceholder').classList.add('hidden');
@@ -3163,9 +3164,10 @@ async function analyzeWithGemini(base64, overrideNote) {
     state.escaneos.unshift({ fecha: 'Ahora', modo: state.scanMode, ...r, kcal: state.pendingScanResult.baseKcal });
     localStorage.setItem(uKey('escaneos'), JSON.stringify(state.escaneos.slice(0, 15)));
     renderScanHistory();
-  } catch {
+  } catch (err) {
     laser.classList.add('hidden');
-    box.innerHTML = `<div class="space-y-3 text-left"><h3 class="font-bold text-base text-rose-400">Error de conexión</h3><button onclick="window.app.retryLastScan()" class="pressable w-full btn-primary font-bold text-sm py-3 rounded-xl">🔄 Reintentar</button></div>`;
+    const detail = err?.message || 'El servidor tardó demasiado o no respondió. Revisa que publicaste la nueva versión en Apps Script.';
+    box.innerHTML = `<div class="space-y-3 text-left"><h3 class="font-bold text-base text-rose-400">Error al conectar con la IA</h3><p class="text-xs text-muted">${escapeHtml(detail)}</p><button onclick="window.app.retryLastScan()" class="pressable w-full btn-primary font-bold text-sm py-3 rounded-xl">🔄 Reintentar</button></div>`;
     box.classList.remove('hidden');
   } finally {
     if (retryBtn) { retryBtn.disabled = false; retryBtn.textContent = '🔄 Reanalizar esta misma foto'; }
@@ -3542,7 +3544,7 @@ async function generateAiRecipe() {
         <button onclick="window.app.savePendingAiRecipe()" class="pressable w-full btn-emerald font-bold py-3 rounded-xl text-sm">Guardar en mi Recetario</button>
       </div>`;
     document.getElementById('chefResult').classList.remove('hidden');
-  } catch { toast('Error generando receta'); }
+  } catch (err) { toast(err?.message ? `Error IA: ${err.message}` : 'Error generando receta'); }
   finally { btn.textContent = 'Generar Receta con IA'; btn.disabled = false; }
 }
 
@@ -3862,6 +3864,36 @@ async function saveSettings() {
     toast('Ajustes guardados ✓');
   }
   catch { toast('Guardado en cola offline'); }
+}
+
+async function testGeminiConnection() {
+  const url = (document.getElementById('gasUrlInput')?.value || state.gasUrl || '').trim();
+  const btn = document.getElementById('testGeminiBtn');
+  const st = document.getElementById('testGeminiStatus');
+  if (!url) return toast('Pega primero tu URL /exec');
+  if (btn) { btn.textContent = 'Probando...'; btn.disabled = true; }
+  if (st) { st.className = 'text-[11px] text-sky-400'; st.textContent = 'Conectando con Apps Script y Gemini...'; }
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'testGemini', userId: state.currentUserId || 'u1' })
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch {}
+    if (data && data.status === 'ok') {
+      if (st) { st.className = 'text-[11px] text-emerald-400 font-bold'; st.textContent = '✅ ' + (data.message || 'IA conectada correctamente'); }
+      toast('¡IA funcionando al 100%! ✓');
+    } else {
+      const msg = (data && data.message) ? data.message : 'Apps Script respondió pero no devolvió JSON válido (revisa que la versión nueva esté publicada con acceso "Cualquier usuario").';
+      if (st) { st.className = 'text-[11px] text-rose-400 font-bold'; st.textContent = '❌ ' + msg; }
+    }
+  } catch (err) {
+    if (st) { st.className = 'text-[11px] text-rose-400 font-bold'; st.textContent = '❌ No se pudo conectar al /exec: ' + (err?.message || 'error de red/CORS'); }
+  } finally {
+    if (btn) { btn.textContent = '🤖 Probar IA'; btn.disabled = false; }
+  }
 }
 
 async function testTelegramAlert() {
@@ -4509,7 +4541,7 @@ async function runGymRoutineAI() {
       </div>
       <button onclick="window.app.applyAiGymRoutine()" class="pressable w-full btn-emerald py-3 rounded-xl text-sm font-bold">✅ Guardar como mi rutina activa</button>`;
     box.classList.remove('hidden');
-  } catch { toast('Error generando rutina con IA'); }
+  } catch (err) { toast(err?.message ? `Error IA: ${err.message}` : 'Error generando rutina con IA'); }
   finally { btn.textContent = '✨ Generar Mi Rutina'; btn.disabled = false; }
 }
 
@@ -4626,7 +4658,7 @@ window.app = {
   setSemaforoCat, renderSemaforo,
   updateBudget, updateItemPrice, toggleShop, removeShopItem, addCustomShopItem, resetShopping, saveShoppingLog,
   setActiveChart, saveWeight, deleteWeight, saveLab, deleteLab,
-  openSettings, closeSettings, saveSettings, testTelegramAlert, downloadRemindersICS, manualSync,
+  openSettings, closeSettings, saveSettings, testGeminiConnection, testTelegramAlert, downloadRemindersICS, manualSync,
   openGymDirect, toggleCreatina, openPreWorkoutModal, closePreWorkoutModal, logPreWorkoutSnack,
   selectGymDay, updateGymSet, toggleGymSetDone, addGymSetRow, removeGymSetRow, finishGymSession, deleteGymSession,
   startRestTimer, addRestSeconds, stopRestTimer,
