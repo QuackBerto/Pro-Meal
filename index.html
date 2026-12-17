@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=15.4" />
+  <link rel="stylesheet" href="./css/styles.css?v=15.6" />
   <title>NutriPlan Pro</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
@@ -388,12 +388,18 @@
                     <div id="sodiumTipLine" class="hidden text-[10px] font-semibold text-rose-400">💧 Sodio alto hoy: suma +500 ml de agua y cena sin sal añadida.</div>
                   </div>
 
-                  <div class="grid grid-cols-2 gap-2 pt-0.5">
-                    <button onclick="window.app.openMealSheet('search')" class="pressable btn-primary text-xs sm:text-sm font-bold py-3 rounded-xl flex items-center justify-center gap-1.5">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
-                      Anotar comida
+                  <!-- Cálculo rápido por texto directo desde Hoy -->
+                  <form onsubmit="window.app.submitQuickHoyMeal(event)" class="flex gap-1.5 pt-0.5">
+                    <input id="hoyQuickMealInput" type="text" placeholder="✍️ Escribe qué comiste (ej. 1 gordita con cecina)..." class="flex-1 px-3 py-2.5 text-xs sm:text-sm" />
+                    <button type="submit" class="pressable btn-primary px-3.5 py-2.5 rounded-xl text-xs font-extrabold shrink-0" title="Calcular calorías con IA">✨ Calcular</button>
+                  </form>
+
+                  <div class="grid grid-cols-2 gap-2">
+                    <button onclick="window.app.openMealSheet('voice')" class="pressable card-soft text-main text-xs sm:text-sm font-bold py-2.5 rounded-xl flex items-center justify-center gap-1.5">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+                      Catálogo / Combos
                     </button>
-                    <button onclick="window.app.openDayCloserModal()" class="pressable card-soft text-emerald-400 text-xs sm:text-sm font-bold py-3 rounded-xl flex items-center justify-center gap-1.5 border border-emerald-500/25">
+                    <button onclick="window.app.openDayCloserModal()" class="pressable card-soft text-emerald-400 text-xs sm:text-sm font-bold py-2.5 rounded-xl flex items-center justify-center gap-1.5 border border-emerald-500/25">
                       <span>🌙</span> ¿Qué ceno hoy?
                     </button>
                   </div>
@@ -833,8 +839,8 @@
 
       <!-- 4 Pestañas claras del modal -->
       <div class="card-soft p-1 grid grid-cols-4 gap-1">
-        <button id="mealTabBtn-search" onclick="window.app.switchMealModalTab('search')" class="pressable py-2 rounded-xl text-[11px] font-bold btn-primary">🔍 Buscar</button>
-        <button id="mealTabBtn-voice" onclick="window.app.switchMealModalTab('voice')" class="pressable py-2 rounded-xl text-[11px] font-bold text-muted">🎤 Voz/IA</button>
+        <button id="mealTabBtn-voice" onclick="window.app.switchMealModalTab('voice')" class="pressable py-2 rounded-xl text-[11px] font-bold btn-primary">✨ Escribir IA</button>
+        <button id="mealTabBtn-search" onclick="window.app.switchMealModalTab('search')" class="pressable py-2 rounded-xl text-[11px] font-bold text-muted">🔍 Buscar</button>
         <button id="mealTabBtn-combos" onclick="window.app.switchMealModalTab('combos')" class="pressable py-2 rounded-xl text-[11px] font-bold text-muted">⭐ Combos</button>
         <button id="mealTabBtn-recipe" onclick="window.app.switchMealModalTab('recipe')" class="pressable py-2 rounded-xl text-[11px] font-bold text-muted">🍲 Recetas</button>
       </div>
@@ -877,16 +883,19 @@
         <div id="foodSearchList" class="space-y-1.5 max-h-64 overflow-y-auto pr-1"></div>
       </div>
 
-      <!-- PANEL 2: VOZ / TEXTO TRADUCIDO A BASE EXACTA + MANUAL RÁPIDO -->
+      <!-- PANEL 2: ESCRIBIR / DICTAR Y CALCULAR CALORÍAS CON IA -->
       <div id="mealTabVoicePanel" class="hidden space-y-3">
-        <p class="text-xs text-muted leading-relaxed">Dicta o escribe tu comida completa. La IA traduce cada alimento a nuestra <strong>base SMAE/USDA exacta</strong> para sumar sin inventar cifras.</p>
-        <div class="flex gap-2">
-          <input id="mealNameInput" type="text" placeholder="Ej. 2 huevos, 2 claras, 2 tortillas y medio aguacate..." class="flex-1 px-3.5 py-3 text-sm" />
-          <button id="voiceMicBtn" type="button" onclick="window.app.toggleVoiceDictation()" class="pressable w-12 rounded-xl card-soft text-main flex items-center justify-center text-lg shrink-0" title="Dictar por voz">🎤</button>
-        </div>
-        <button id="aiQuickSaveBtn" onclick="window.app.parseMealWithExactDB()" class="pressable w-full btn-primary font-bold text-sm py-3 rounded-xl">
-          ✨ Traducir a Base Exacta
-        </button>
+        <p class="text-xs text-muted leading-relaxed">Escribe o dicta exactamente lo que comiste y la IA calcula calorías, proteína, carbs, grasa y sodio <strong>sin inventar ingredientes extra</strong>.</p>
+        <form onsubmit="event.preventDefault(); window.app.parseMealWithExactDB();" class="space-y-2.5">
+          <div class="flex gap-2">
+            <input id="mealNameInput" type="text" placeholder="Ej. 1 gordita de chicharrón con cecina, 2 tacos al pastor..." class="flex-1 px-3.5 py-3 text-sm" />
+            <button id="voiceMicBtn" type="button" onclick="window.app.toggleVoiceDictation()" class="pressable w-12 rounded-xl card-soft text-main flex items-center justify-center text-lg shrink-0" title="Dictar por voz">🎤</button>
+          </div>
+          <div id="textCalcOriginChips" class="grid grid-cols-4 gap-1.5"></div>
+          <button id="aiQuickSaveBtn" type="submit" class="pressable w-full btn-primary font-bold text-sm py-3 rounded-xl">
+            ✨ Calcular Calorías
+          </button>
+        </form>
         <div id="aiMealPreviewBox" class="hidden space-y-2.5"></div>
 
         <div class="pt-2 border-t border-[var(--border)] space-y-2">
@@ -1148,7 +1157,7 @@
         <button onclick="window.app.saveSettings()" class="pressable w-full btn-primary py-3.5 rounded-2xl text-sm font-bold">Guardar Cambios</button>
         <button type="button" onclick="window.app.logoutUser()" class="pressable w-full py-3.5 rounded-2xl bg-rose-500/12 border border-rose-500/25 text-rose-400 text-sm font-bold">Cerrar Sesión</button>
       </div>
-      <p class="text-[11px] text-center text-muted pt-1">NutriPlan Pro · v15.4</p>
+      <p class="text-[11px] text-center text-muted pt-1">NutriPlan Pro · v15.6</p>
     </div>
   </div>
 
@@ -1277,6 +1286,6 @@
   <div id="doctorPrintView"></div>
   <div id="toast" class="toast-pill"></div>
 
-  <script type="module" src="./js/app.js?v=15.4"></script>
+  <script type="module" src="./js/app.js?v=15.6"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 import { DEFAULT_GAS_URL, DEFAULT_USERS, MEAL_SLOTS, HABITS, DEFAULT_COMBOS, RESCUE_GUIDES, CATEGORY_THEME, BASE_SHOPPING_CATALOG, RECIPES, SEMAFORO, LAB_REFS } from './data.js';
-import { FOODS_DB, FOOD_CATEGORIES, COOKING_OIL_OPTS, COOKING_SALT_OPTS, findFoodById, searchFoods, computeFoodMacros, computeAtwaterKcal, getOilOpt, getSaltOpt } from './foods.js';
+import { FOODS_DB, FOOD_CATEGORIES, COOKING_OIL_OPTS, COOKING_SALT_OPTS, findFoodById, searchFoods, filterCatalogForMealText, computeFoodMacros, computeAtwaterKcal, getOilOpt, getSaltOpt } from './foods.js';
 import { renderLineChart, renderWeeklyCalorieBars } from './charts.js';
 import { DEFAULT_GYM_ROUTINE, PRE_WORKOUT_SNACKS, getLocalSwapsForExercise, getLastPerformance, getExercisePR, detectSessionPRs, getWeeklyGymCount, playRestTimerBeep } from './gym.js';
 import { NUTRITION_GOALS, ACTIVITY_LEVELS, GYM_GOALS, DIET_PREF_OPTIONS, getGymGoalLabel, calculatePersonalizedPlan, buildUserAiProfileSummary } from './profile.js';
@@ -131,6 +131,12 @@ const state = {
   foodSearchCat: 'Todos',
   selectedFoodPicker: null,
   parsedVoiceItems: [],
+  parsedMealTitle: '',
+  parsedMealNote: '',
+  parsedMealConf: 'MEDIA',
+  parsedMealMult: 1,
+  parsedMealRawText: '',
+  textCalcOrigin: 'auto',
   voiceRecog: null,
   isListening: false,
   barcodeStream: null,
@@ -1116,9 +1122,13 @@ function openGymDirect() {
 // REGISTRAR COMIDA: BASE EXACTA 0ms + VOZ/IA TRADUCTOR + COMBOS + RECETAS
 // =========================================================================
 function openMealSheet(defaultTab, defaultMomento) {
-  state.mealModalTab = defaultTab || 'search';
+  state.mealModalTab = defaultTab || 'voice';
   state.selectedFoodPicker = null;
   state.parsedVoiceItems = [];
+  state.parsedMealTitle = '';
+  state.parsedMealNote = '';
+  state.parsedMealMult = 1;
+  state.parsedMealRawText = '';
   state.mealTray = [];
   if (defaultMomento) {
     const sel = document.getElementById('mealMomentoInput');
@@ -1276,6 +1286,7 @@ function switchMealModalTab(tab) {
     if (btn) btn.className = `pressable py-2 rounded-xl text-[11px] font-bold ${k === tab ? 'btn-primary' : 'text-muted'}`;
   });
   if (tab === 'search') { renderFoodCatChips(); renderFoodSearchList(); }
+  else if (tab === 'voice') { renderTextCalcOriginChips(); setTimeout(() => document.getElementById('mealNameInput')?.focus(), 80); }
   else if (tab === 'combos') renderCombosAndRecents();
   else if (tab === 'recipe') renderMealRecipePicker();
 }
@@ -1305,12 +1316,22 @@ function renderFoodSearchList() {
         <p class="text-xs text-muted">No encontramos "${escapeHtml(q)}" en el catálogo.</p>
         <div class="flex flex-wrap justify-center gap-2">
           <button type="button" onclick="window.app.toggleCustomFoodForm()" class="pressable px-3.5 py-2 rounded-xl card-soft text-sky-400 text-xs font-bold">+ Crearlo en Mis Alimentos</button>
-          <button type="button" onclick="window.app.switchMealModalTab('voice'); document.getElementById('mealNameInput').value='${escapeJsStr(q)}';" class="pressable px-3.5 py-2 rounded-xl btn-primary text-xs font-bold">✨ Buscar con IA</button>
+          <button type="button" onclick="window.app.calculateSearchTextWithAI()" class="pressable px-3.5 py-2 rounded-xl btn-primary text-xs font-bold">✨ Calcular con IA</button>
         </div>
       </div>`;
     return;
   }
-  listEl.innerHTML = results.map(f => {
+  const trimmedQ = q.trim();
+  const aiShortcutBanner = trimmedQ.length >= 4
+    ? `<button type="button" onclick="window.app.calculateSearchTextWithAI()" class="pressable w-full p-2.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-left flex items-center justify-between gap-2 mb-1.5">
+         <div class="min-w-0">
+           <div class="text-xs font-extrabold text-emerald-400">✨ Calcular calorías con IA</div>
+           <div class="text-[11px] text-main truncate">"${escapeHtml(trimmedQ)}"</div>
+         </div>
+         <span class="px-2.5 py-1 rounded-lg btn-primary text-[11px] font-bold shrink-0">Calcular →</span>
+       </button>`
+    : '';
+  listEl.innerHTML = aiShortcutBanner + results.map(f => {
     const freq = Number(state.foodFreqMap[f.id]) || 0;
     const inTrayCount = state.mealTray.filter(t => t.foodId === f.id).length;
     const naVal = Number(f.na) || 0;
@@ -1752,75 +1773,151 @@ function stopVoiceDictation() {
   }
 }
 
-async function parseMealWithExactDB() {
+function submitQuickHoyMeal(ev) {
+  if (ev) ev.preventDefault();
+  const inp = document.getElementById('hoyQuickMealInput');
+  const txt = (inp?.value || '').trim();
+  if (!txt) {
+    openMealSheet('voice');
+    return;
+  }
+  inp.value = '';
+  openMealSheet('voice');
+  const modalInp = document.getElementById('mealNameInput');
+  if (modalInp) modalInp.value = txt;
+  parseMealWithExactDB();
+}
+
+function calculateSearchTextWithAI() {
+  const q = (document.getElementById('foodSearchInput')?.value || '').trim();
+  switchMealModalTab('voice');
+  const modalInp = document.getElementById('mealNameInput');
+  if (modalInp && q) modalInp.value = q;
+  if (q) parseMealWithExactDB();
+}
+
+function setTextCalcOrigin(origin) {
+  state.textCalcOrigin = origin || 'auto';
+  renderTextCalcOriginChips();
+}
+
+function renderTextCalcOriginChips() {
+  const el = document.getElementById('textCalcOriginChips');
+  if (!el) return;
+  const opts = [
+    { id: 'auto', label: '✨ Auto' },
+    { id: 'casero', label: '🏠 Casero' },
+    { id: 'restaurante', label: '🍲 Fonda' },
+    { id: 'calle', label: '🌮 Calle' }
+  ];
+  el.innerHTML = opts.map(o => `
+    <button type="button" onclick="window.app.setTextCalcOrigin('${o.id}')" class="pressable py-1.5 px-2 rounded-xl text-[11px] font-bold ${state.textCalcOrigin === o.id ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/45' : 'card-soft text-muted'}">${o.label}</button>
+  `).join('');
+}
+
+async function parseMealWithExactDB(clarification) {
   const input = document.getElementById('mealNameInput');
-  const text = (input?.value || '').trim();
-  if (!text) return toast('Dicta o escribe qué comiste primero');
+  const text = (input?.value || state.parsedMealRawText || '').trim();
+  if (!text) return toast('Escribe o dicta qué comiste primero');
   if (!state.gasUrl) return toast('Falta configurar el enlace /exec');
 
+  state.parsedMealRawText = text;
   const btn = document.getElementById('aiQuickSaveBtn');
-  btn.textContent = 'Buscando en tabla exacta SMAE...'; btn.disabled = true;
+  const previewBox = document.getElementById('aiMealPreviewBox');
+  state.parsedVoiceItems = [];
+  state.parsedMealMult = 1;
+  if (previewBox) {
+    previewBox.innerHTML = '<div class="card-soft p-4 text-center text-xs text-muted">Calculando calorías y macros de <strong class="text-main">"' + escapeHtml(text) + '"</strong>...</div>';
+    previewBox.classList.remove('hidden');
+  }
+  if (btn) { btn.textContent = 'Calculando...'; btn.disabled = true; }
+
   try {
-    const catalog = [...state.customFoods, ...FOODS_DB].map(f => ({ id: f.id, n: f.n, u: f.u }));
+    const context = {};
+    if (state.textCalcOrigin && state.textCalcOrigin !== 'auto') context.origin = state.textCalcOrigin;
+    if (clarification) context.clarification = String(clarification).trim();
+
     const res = await fetch(state.gasUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'parseMealToFoods', userId: state.currentUserId, text, catalog })
+      body: JSON.stringify({ action: 'estimateMealText', userId: state.currentUserId, text, context })
     });
-    const data = await res.json();
-    if (data.status !== 'ok' || !data.parsed) throw new Error(data.message || 'Sin resultado');
+    const rawText = await res.text();
+    let data = null;
+    try { data = JSON.parse(rawText); } catch {}
+    if (!data || data.status !== 'ok' || !data.est) {
+      throw new Error(data?.message || 'La IA no devolvió una respuesta válida. Revisa que publicaste la versión v15.6 en Apps Script.');
+    }
 
-    const items = [];
-    (data.parsed.matched || []).forEach(m => {
-      const f = findFoodById(m.id, state.customFoods);
-      if (f) {
-        items.push({
-          fromDb: true,
-          foodId: f.id,
-          name: f.n,
-          unit: f.u,
-          qty: Math.max(0.25, Number(m.qty) || 1),
-          baseKcal: f.k,
-          baseProt: f.p,
-          baseCarbs: f.ch,
-          baseFat: f.f,
-          baseNa: Number(f.na) || 0
-        });
-      }
-    });
-    (data.parsed.extras || []).forEach(ex => {
-      const p = Number(ex.prot) || 0, c = Number(ex.carbs) || 0, f = Number(ex.fat) || 0;
-      let k = Number(ex.kcal) || 0;
+    const est = data.est;
+    const rawList = Array.isArray(est.desglose) && est.desglose.length
+      ? est.desglose
+      : [{ item: est.alimento || text, porcion: '1 porción', grams: 100, kcal: est.kcal, prot: est.prot, carbs: est.carbs, fat: est.fat, sodium: est.sodium }];
+
+    const items = rawList.map(d => {
+      const grams = Math.max(1, Math.round(Number(d.grams) || 100));
+      const p = Math.max(0, Number(d.prot) || 0);
+      const c = Math.max(0, Number(d.carbs) || 0);
+      const f = Math.max(0, Number(d.fat) || 0);
+      const na = Math.max(0, Math.round(Number(d.sodium) || 0));
+      let k = Math.max(0, Math.round(Number(d.kcal) || 0));
       const atw = computeAtwaterKcal(p, c, f);
       if (atw > 0 && (k === 0 || (Math.abs(k - atw) > 25 && Math.abs(k - atw) / atw > 0.15))) k = atw;
-      items.push({
-        fromDb: false,
-        name: ex.name || 'Extra',
-        unit: ex.porcion || 'porción',
-        qty: 1,
-        baseKcal: k,
-        baseProt: p,
-        baseCarbs: c,
-        baseFat: f,
-        baseNa: Number(ex.sodium) || 120
-      });
+      return {
+        name: String(d.item || 'Ingrediente'),
+        porcion: String(d.porcion || (grams + 'g')),
+        grams,
+        baseGrams: grams,
+        perG: { k: k / grams, p: p / grams, c: c / grams, f: f / grams, na: na / grams }
+      };
     });
 
     state.parsedVoiceItems = items;
-    renderParsedVoicePreview(data.parsed.nota || '');
+    state.parsedMealTitle = String(est.alimento || text).trim();
+    state.parsedMealNote = String(est.nota_calculo || '').trim();
+    state.parsedMealConf = String(est.confianza || 'MEDIA').toUpperCase();
+    renderParsedVoicePreview();
   } catch (err) {
-    const msg = err?.message ? `Error IA: ${err.message}` : 'No se pudo traducir; revisa tu conexión o API Key';
-    toast(msg);
+    const msg = err?.message || 'Error consultando la IA';
+    if (previewBox) {
+      previewBox.innerHTML = `<div class="card-soft p-3 text-xs text-rose-400 space-y-2"><p>❌ ${escapeHtml(msg)}</p><button type="button" onclick="window.app.parseMealWithExactDB()" class="pressable px-3 py-1.5 rounded-lg card text-main font-bold">🔄 Reintentar</button></div>`;
+      previewBox.classList.remove('hidden');
+    }
+    toast('Error IA: ' + msg);
   } finally {
-    btn.textContent = '✨ Traducir a Base Exacta';
-    btn.disabled = false;
+    if (btn) { btn.textContent = '✨ Calcular Calorías'; btn.disabled = false; }
   }
+}
+
+function refineTextMealWithNote() {
+  const inp = document.getElementById('textMealRefineInput');
+  const note = (inp?.value || '').trim();
+  if (!note) return toast('Escribe una aclaración (ej. "sin aceite", "chica", "con salsa")');
+  parseMealWithExactDB(note);
+}
+
+function scaleParsedMeal(mult) {
+  state.parsedMealMult = Number(mult) || 1;
+  renderParsedVoicePreview();
+}
+
+function stepVoiceItemGrams(idx, delta) {
+  const item = state.parsedVoiceItems[idx];
+  if (!item) return;
+  item.grams = Math.max(5, Math.round((item.grams + delta) / 5) * 5);
+  renderParsedVoicePreview();
+}
+
+function setVoiceItemGrams(idx, val) {
+  const item = state.parsedVoiceItems[idx];
+  if (!item) return;
+  item.grams = Math.max(0, Math.round(Number(val) || 0));
+  renderParsedVoicePreview();
 }
 
 function stepVoiceItemQty(idx, delta) {
   const item = state.parsedVoiceItems[idx];
   if (!item) return;
-  item.qty = Math.max(0.25, Math.round((item.qty + delta) * 4) / 4);
-  renderParsedVoicePreview();
+  stepVoiceItemGrams(idx, Math.round(delta * 20));
 }
 
 function removeVoiceItem(idx) {
@@ -1828,94 +1925,135 @@ function removeVoiceItem(idx) {
   renderParsedVoicePreview();
 }
 
-function renderParsedVoicePreview(nota) {
+function getParsedMealTotals() {
+  const mult = state.parsedMealMult || 1;
+  let rk = 0, rp = 0, rc = 0, rf = 0, rna = 0, totG = 0;
+  state.parsedVoiceItems.forEach(it => {
+    const g = Math.max(0, Number(it.grams) || 0) * mult;
+    totG += g;
+    rk += it.perG.k * g;
+    rp += it.perG.p * g;
+    rc += it.perG.c * g;
+    rf += it.perG.f * g;
+    rna += it.perG.na * g;
+  });
+  return {
+    grams: Math.round(totG),
+    kcal: Math.round(rk),
+    prot: Math.round(rp * 10) / 10,
+    carbs: Math.round(rc * 10) / 10,
+    fat: Math.round(rf * 10) / 10,
+    sodium: Math.round(rna)
+  };
+}
+
+function renderParsedVoicePreview() {
   const box = document.getElementById('aiMealPreviewBox');
   if (!box) return;
   if (!state.parsedVoiceItems.length) {
-    box.innerHTML = '<p class="text-xs text-muted text-center py-2">No se detectaron alimentos. Intenta escribirlos más claros.</p>';
+    box.innerHTML = '<p class="text-xs text-muted text-center py-2">No quedaron ingredientes. Escribe de nuevo qué comiste.</p>';
     box.classList.remove('hidden');
     return;
   }
 
-  let rawKcal = 0, rawProt = 0, rawCarbs = 0, rawFat = 0, rawNa = 0;
+  const mult = state.parsedMealMult || 1;
+  const tot = getParsedMealTotals();
+  const title = state.parsedMealTitle || state.parsedMealRawText || 'Comida';
+
   const rowsHtml = state.parsedVoiceItems.map((it, idx) => {
-    const k = Math.round(it.baseKcal * it.qty);
-    const p = Math.round(it.baseProt * it.qty * 10) / 10;
-    const c = Math.round(it.baseCarbs * it.qty * 10) / 10;
-    const f = Math.round(it.baseFat * it.qty * 10) / 10;
-    const na = Math.round((it.baseNa || 0) * it.qty);
-    rawKcal += it.baseKcal * it.qty; rawProt += it.baseProt * it.qty; rawCarbs += it.baseCarbs * it.qty; rawFat += it.baseFat * it.qty; rawNa += (it.baseNa || 0) * it.qty;
+    const effG = Math.max(0, Number(it.grams) || 0) * mult;
+    const k = Math.round(it.perG.k * effG);
+    const p = Math.round(it.perG.p * effG * 10) / 10;
+    const na = Math.round(it.perG.na * effG);
     return `
       <div class="card-soft p-2.5 flex items-center justify-between gap-2">
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs font-bold text-main truncate">${escapeHtml(it.name)}</span>
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${it.fromDb ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}">${it.fromDb ? 'USDA/SMAE' : 'Atwater IA'}</span>
-          </div>
-          <div class="text-[10px] text-muted">${it.qty} × ${escapeHtml(it.unit)} · <strong class="text-main">${k} cal</strong> · ${p}g P · ${na}mg Na</div>
+          <div class="text-xs font-bold text-main truncate">${escapeHtml(it.name)}</div>
+          <div class="text-[10px] text-muted tabular-nums">${escapeHtml(it.porcion)} · <strong class="text-main">${k} cal</strong> · <span class="text-emerald-400">${p}g P</span> · ${na}mg Na</div>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <button type="button" onclick="window.app.stepVoiceItemQty(${idx}, -0.5)" class="pressable w-6 h-6 rounded-lg card text-xs font-bold text-main">−</button>
-          <button type="button" onclick="window.app.stepVoiceItemQty(${idx}, 0.5)" class="pressable w-6 h-6 rounded-lg card text-xs font-bold text-emerald-400">+</button>
-          <button type="button" onclick="window.app.removeVoiceItem(${idx})" class="pressable w-6 h-6 rounded-lg card text-xs text-muted">✕</button>
+          <button type="button" onclick="window.app.stepVoiceItemGrams(${idx}, -10)" class="pressable w-6 h-7 rounded-lg card text-xs font-bold text-main">−</button>
+          <input type="number" min="0" step="5" value="${it.grams}" onchange="window.app.setVoiceItemGrams(${idx}, this.value)" class="w-12 py-1 text-center text-[11px] font-bold tabular-nums" />
+          <span class="text-[10px] text-muted">g</span>
+          <button type="button" onclick="window.app.stepVoiceItemGrams(${idx}, 10)" class="pressable w-6 h-7 rounded-lg card text-xs font-bold text-emerald-400">+</button>
+          <button type="button" onclick="window.app.removeVoiceItem(${idx})" class="pressable w-6 h-7 rounded-lg card text-[10px] text-muted hover:text-rose-400">✕</button>
         </div>
       </div>`;
   }).join('');
 
-  const totKcal = Math.round(rawKcal);
-  const totProt = Math.round(rawProt * 10) / 10;
-  const totCarbs = Math.round(rawCarbs * 10) / 10;
-  const totFat = Math.round(rawFat * 10) / 10;
-  const totNa = Math.round(rawNa);
-
   box.innerHTML = `
-    <div class="space-y-1.5">${rowsHtml}</div>
-    ${nota ? `<p class="text-[11px] text-muted leading-snug">📌 ${escapeHtml(nota)}</p>` : ''}
-    <div class="card p-3 flex flex-wrap items-center justify-between gap-1 text-xs">
-      <span class="font-bold text-main">Total Exacto:</span>
-      <span class="tabular-nums font-extrabold text-emerald-400">${totKcal} cal · ${totProt}g P · ${totCarbs}g C · ${totFat}g G · 🧂 ${totNa}mg</span>
-    </div>
-    <div class="grid grid-cols-3 gap-2">
-      <button type="button" onclick="window.app.confirmParsedVoiceMeal(false)" class="pressable col-span-2 btn-emerald font-bold text-xs sm:text-sm py-3 rounded-xl">✅ Guardar (${totKcal} cal)</button>
-      <button type="button" onclick="window.app.confirmParsedVoiceMeal(true)" class="pressable card-soft text-amber-400 font-bold text-xs py-3 rounded-xl">⭐ + Combo</button>
+    <div class="card p-3.5 space-y-2.5 border border-emerald-500/35">
+      <div class="flex items-center justify-between gap-2">
+        <strong class="text-sm text-main leading-tight">${escapeHtml(title)}</strong>
+        ${confidenceBadgeHtml(state.parsedMealConf)}
+      </div>
+      <div class="grid grid-cols-5 gap-1 text-center">
+        <div class="card-soft p-1.5"><span class="text-[9px] text-muted block">Kcal</span><strong class="text-xs sm:text-sm text-main tabular-nums">${tot.kcal}</strong></div>
+        <div class="card-soft p-1.5"><span class="text-[9px] text-muted block">Prot</span><strong class="text-xs sm:text-sm text-emerald-400 tabular-nums">${tot.prot}g</strong></div>
+        <div class="card-soft p-1.5"><span class="text-[9px] text-muted block">Carbs</span><strong class="text-xs sm:text-sm text-amber-400 tabular-nums">${tot.carbs}g</strong></div>
+        <div class="card-soft p-1.5"><span class="text-[9px] text-muted block">Grasa</span><strong class="text-xs sm:text-sm text-sky-400 tabular-nums">${tot.fat}g</strong></div>
+        <div class="card-soft p-1.5"><span class="text-[9px] text-muted block">Sodio</span><strong class="text-xs sm:text-sm ${tot.sodium >= 450 ? 'text-rose-400' : 'text-main'} tabular-nums">${tot.sodium}mg</strong></div>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5">
+        ${[0.5, 1, 1.5, 2].map(m => `
+          <button type="button" onclick="window.app.scaleParsedMeal(${m})" class="pressable py-1.5 rounded-lg text-[11px] font-bold ${mult === m ? 'btn-primary' : 'card-soft text-muted'}">${m === 0.5 ? '½ porc.' : m + '×'}</button>
+        `).join('')}
+      </div>
+      <div class="space-y-1.5">${rowsHtml}</div>
+      ${state.parsedMealNote ? `<p class="text-[11px] text-muted leading-snug">📌 ${escapeHtml(state.parsedMealNote)}</p>` : ''}
+      <div class="flex gap-1.5">
+        <input id="textMealRefineInput" type="text" placeholder="¿Corregir algo? Ej. sin aceite, chica, con salsa..." class="flex-1 px-2.5 py-2 text-xs" />
+        <button type="button" onclick="window.app.refineTextMealWithNote()" class="pressable px-3 py-2 rounded-xl card-soft text-sky-400 text-xs font-bold shrink-0">🔄 Ajustar</button>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5 pt-1">
+        <button type="button" onclick="window.app.confirmParsedVoiceMeal(false, false)" class="pressable col-span-2 btn-emerald font-bold text-xs sm:text-sm py-3 rounded-xl">✅ Guardar (${tot.kcal} cal)</button>
+        <button type="button" onclick="window.app.confirmParsedVoiceMeal(true, false)" class="pressable card-soft text-amber-400 font-bold text-[11px] py-3 rounded-xl">⭐ Combo</button>
+        <button type="button" onclick="window.app.confirmParsedVoiceMeal(false, true)" class="pressable card-soft text-sky-400 font-bold text-[11px] py-3 rounded-xl">💾 Mío</button>
+      </div>
     </div>
   `;
   box.classList.remove('hidden');
 }
 
-async function confirmParsedVoiceMeal(alsoSaveCombo) {
+async function confirmParsedVoiceMeal(alsoSaveCombo, alsoSaveFood) {
   if (!state.parsedVoiceItems.length) return;
   const momento = document.getElementById('mealMomentoInput').value;
-  let rawKcal = 0, rawProt = 0, rawCarbs = 0, rawFat = 0, rawNa = 0;
-  const parts = [];
-  state.parsedVoiceItems.forEach(it => {
-    if (it.foodId) bumpFoodFreq(it.foodId);
-    rawKcal += it.baseKcal * it.qty;
-    rawProt += it.baseProt * it.qty;
-    rawCarbs += it.baseCarbs * it.qty;
-    rawFat += it.baseFat * it.qty;
-    rawNa += (it.baseNa || 0) * it.qty;
-    parts.push(`${it.qty === 1 ? '' : it.qty + '× '}${it.name.split('(')[0].trim()}`);
-  });
-  const totKcal = Math.round(rawKcal);
-  const totNa = Math.round(rawNa);
-  const alimento = parts.join(' + ');
+  const tot = getParsedMealTotals();
+  const mult = state.parsedMealMult || 1;
+  const baseTitle = state.parsedMealTitle || state.parsedMealRawText || 'Comida';
+  const alimento = mult === 1 ? baseTitle : `${baseTitle} (${mult}×)`;
   const payload = {
-    momento, alimento,
-    kcal: totKcal,
-    prot: Math.round(rawProt * 10) / 10,
-    carbs: Math.round(rawCarbs * 10) / 10,
-    fat: Math.round(rawFat * 10) / 10,
-    sodium: totNa
+    momento,
+    alimento,
+    kcal: tot.kcal,
+    prot: tot.prot,
+    carbs: tot.carbs,
+    fat: tot.fat,
+    sodium: tot.sodium
   };
   await pushMealLog(payload);
   if (alsoSaveCombo) {
-    await saveNewCombo({ name: alimento.slice(0, 60), ...payload });
+    await saveNewCombo({ name: alimento.slice(0, 65), ...payload });
   }
-  document.getElementById('mealNameInput').value = '';
+  if (alsoSaveFood) {
+    await saveCustomFoodItem({
+      n: alimento.slice(0, 65),
+      c: 'Mis alimentos',
+      u: tot.grams ? `${tot.grams} g` : 'porción',
+      g: tot.grams || 100,
+      k: tot.kcal,
+      p: tot.prot,
+      ch: tot.carbs,
+      f: tot.fat,
+      na: tot.sodium
+    });
+  }
+  const inp = document.getElementById('mealNameInput');
+  if (inp) inp.value = '';
   state.parsedVoiceItems = [];
   closeMealSheet();
-  toast(`Guardado: +${totKcal} cal · ${totNa}mg Na ✓`);
+  const extra = alsoSaveCombo ? ' y guardado en ⭐ Combos' : (alsoSaveFood ? ' y guardado en ⭐ Mis Alimentos' : '');
+  toast(`Guardado: +${tot.kcal} cal · ${tot.sodium}mg Na${extra} ✓`);
 }
 
 // --- MIS COMBOS / FAVORITOS ---
@@ -2225,7 +2363,7 @@ function renderMeals() {
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             ${!slotMeals.length && hasPrevSlotMeals(slot.key) ? `<button onclick="window.app.repeatYesterdaySlot('${slot.key}')" class="pressable px-2.5 py-2 rounded-xl card-soft text-sky-400 text-[11px] font-bold" title="Repetir lo mismo de ayer">↺ Ayer</button>` : ''}
-            <button onclick="window.app.openMealSheet('search','${slot.key}')" class="pressable px-3 py-2 rounded-xl btn-primary text-xs font-bold flex items-center gap-1">
+            <button onclick="window.app.openMealSheet('voice','${slot.key}')" class="pressable px-3 py-2 rounded-xl btn-primary text-xs font-bold flex items-center gap-1">
               <span>+</span> Agregar
             </button>
           </div>
@@ -4643,7 +4781,7 @@ window.app = {
   openScannerFromMealSheet, fillQuickManualKcal, toggleCustomFoodForm, createCustomFoodFromForm, deleteCustomFood,
   calcAtwaterInto, setFoodSearchCat, renderFoodSearchList, quickAddFoodToTray, selectFoodForPortion, switchFoodRawCooked, setPortionMode, setPortionPreset, setPortionOilOpt, setPortionSaltOpt, stepPortionQty, setPortionDirect, closeFoodPortionPicker, addSelectedFoodToTray, confirmSelectedFood,
   stepTrayItem, removeTrayItem, clearMealTray, saveMealTray, repeatYesterdaySlot, setScanTargetMomento, saveScanToCustomFoods,
-  toggleVoiceDictation, parseMealWithExactDB, stepVoiceItemQty, removeVoiceItem, confirmParsedVoiceMeal,
+  submitQuickHoyMeal, calculateSearchTextWithAI, setTextCalcOrigin, toggleVoiceDictation, parseMealWithExactDB, refineTextMealWithNote, scaleParsedMeal, stepVoiceItemGrams, setVoiceItemGrams, stepVoiceItemQty, removeVoiceItem, confirmParsedVoiceMeal,
   toggleNewComboForm, createCustomCombo, deleteCombo, logComboByIdx,
   renderMealRecipePicker, pickRecipeForMeal, quickLogRecipeByIdx, removeMealLocal,
   openEditMealModal, closeEditMealModal, scaleEditMeal, saveEditedMeal, saveEditingMealAsCombo,

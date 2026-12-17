@@ -1,5 +1,5 @@
-// Base de datos local ultra-precisa (USDA FoodData Central / SMAE México) · v15.0
-// Incluye Sodio exacto (mg), pares Crudo ↔ Cocido, método de cocción y verificación Atwater · 190 alimentos
+// Base de datos local ultra-precisa (USDA FoodData Central / SMAE México) · v15.5
+// Incluye Sodio exacto (mg), pares Crudo ↔ Cocido, método de cocción y verificación Atwater · 196 alimentos
 export const FOODS_DB = [
   {
     "id": "f_huevo",
@@ -2320,6 +2320,78 @@ export const FOODS_DB = [
     "ch": 1.0,
     "f": 0,
     "na": 570
+  },
+  {
+    "id": "f_cecina",
+    "n": "Cecina de res asada (salada)",
+    "c": "Proteína",
+    "u": "100 g",
+    "g": 100,
+    "k": 210,
+    "p": 28,
+    "ch": 0,
+    "f": 10,
+    "na": 850
+  },
+  {
+    "id": "f_chicharron_prensado",
+    "n": "Chicharrón prensado guisado",
+    "c": "Proteína",
+    "u": "100 g",
+    "g": 100,
+    "k": 380,
+    "p": 22,
+    "ch": 2,
+    "f": 31,
+    "na": 780
+  },
+  {
+    "id": "f_chorizo",
+    "n": "Chorizo / longaniza cocida (referencia)",
+    "c": "Proteína",
+    "u": "porción (50g)",
+    "g": 50,
+    "k": 225,
+    "p": 11,
+    "ch": 1,
+    "f": 19.5,
+    "na": 620
+  },
+  {
+    "id": "f_sope",
+    "n": "Sope sencillo (masa + frijol + queso)",
+    "c": "Platillo",
+    "u": "pieza (110g)",
+    "g": 110,
+    "k": 245,
+    "p": 8,
+    "ch": 30,
+    "f": 10,
+    "na": 380
+  },
+  {
+    "id": "f_tlacoyo",
+    "n": "Tlacoyo al comal (frijol o requesón)",
+    "c": "Platillo",
+    "u": "pieza (130g)",
+    "g": 130,
+    "k": 240,
+    "p": 10,
+    "ch": 38,
+    "f": 5,
+    "na": 310
+  },
+  {
+    "id": "f_torta_basica",
+    "n": "Torta sencilla (telera + proteína + aguacate)",
+    "c": "Platillo",
+    "u": "pieza (240g)",
+    "g": 240,
+    "k": 520,
+    "p": 24,
+    "ch": 56,
+    "f": 22,
+    "na": 1080
   }
 ];
 
@@ -2390,47 +2462,115 @@ export function normalizeText(str) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
+const SEARCH_STOPWORDS = new Set([
+  'de', 'del', 'con', 'sin', 'y', 'e', 'o', 'u', 'en', 'al', 'a', 'por', 'para',
+  'el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas', 'mi', 'mis', 'me', 'comi',
+  'desayune', 'cene', 'tome', 'pieza', 'piezas', 'pza', 'pzas', 'plato', 'orden', 'taza', 'tazas'
+]);
+
+function extractMealTokens(str) {
+  return normalizeText(str)
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(t => t && !/^\d+(\.\d+)?$/.test(t) && !SEARCH_STOPWORDS.has(t));
+}
+
+function tokenMatchesHay(t, hay) {
+  if (hay.includes(t)) return true;
+  const syn = FOOD_SYNONYMS[t];
+  if (syn && hay.includes(syn)) return true;
+  if (t.length > 4 && t.endsWith('es') && hay.includes(t.slice(0, -2))) return true;
+  if (t.length > 3 && t.endsWith('s') && hay.includes(t.slice(0, -1))) return true;
+  return false;
+}
+
 export function searchFoods(query, cat = 'Todos', customFoods = [], freqMap = {}) {
   const all = [
     ...(Array.isArray(customFoods) ? customFoods.map(f => ({ ...f, isCustom: true })) : []),
     ...FOODS_DB
   ];
   const q = normalizeText(query).trim();
-  const rawTerms = q ? q.split(/\s+/).filter(Boolean) : [];
+  const rawTerms = extractMealTokens(q);
 
-  const filtered = all.filter(f => {
-    if (cat === 'Mis alimentos') {
-      if (!f.isCustom) return false;
-    } else if (cat && cat !== 'Todos' && f.c !== cat) {
-      return false;
-    }
-    if (!rawTerms.length) return true;
-    const hay = normalizeText(f.n + ' ' + f.c + ' ' + f.u + ' ' + (f.state || ''));
-    return rawTerms.every(t => {
-      if (hay.includes(t)) return true;
-      const syn = FOOD_SYNONYMS[t];
-      if (syn && hay.includes(syn)) return true;
-      if (t.length > 4 && t.endsWith('s') && hay.includes(t.slice(0, -1))) return true;
-      return false;
-    });
+  const byCat = all.filter(f => {
+    if (cat === 'Mis alimentos') return Boolean(f.isCustom);
+    if (cat && cat !== 'Todos' && f.c !== cat) return false;
+    return true;
   });
+
+  if (!rawTerms.length) {
+    return byCat.sort((a, b) => (Number(freqMap?.[b.id]) || 0) - (Number(freqMap?.[a.id]) || 0));
+  }
+
+  let filtered = byCat.filter(f => {
+    const hay = normalizeText(f.n + ' ' + f.c + ' ' + f.u + ' ' + (f.state || ''));
+    return rawTerms.every(t => tokenMatchesHay(t, hay));
+  });
+
+  // Si escribió una frase compuesta (ej. "1 gordita de chicharrón con cecina"), muestra coincidencias parciales ordenadas por relevancia
+  if (!filtered.length && rawTerms.length > 1) {
+    const scored = byCat.map(f => {
+      const hay = normalizeText(f.n + ' ' + f.c + ' ' + f.u + ' ' + (f.state || ''));
+      const hits = rawTerms.reduce((acc, t) => acc + (tokenMatchesHay(t, hay) ? 1 : 0), 0);
+      return { f, hits };
+    }).filter(x => x.hits > 0);
+    scored.sort((a, b) => b.hits - a.hits || ((Number(freqMap?.[b.f.id]) || 0) - (Number(freqMap?.[a.f.id]) || 0)));
+    return scored.map(x => x.f);
+  }
 
   filtered.sort((a, b) => {
     const freqA = Number(freqMap?.[a.id]) || 0;
     const freqB = Number(freqMap?.[b.id]) || 0;
-    if (q) {
-      const na = normalizeText(a.n);
-      const nb = normalizeText(b.n);
-      const startsA = na.startsWith(q) || (FOOD_SYNONYMS[q] && na.startsWith(FOOD_SYNONYMS[q])) ? 1 : 0;
-      const startsB = nb.startsWith(q) || (FOOD_SYNONYMS[q] && nb.startsWith(FOOD_SYNONYMS[q])) ? 1 : 0;
-      if (startsA !== startsB) return startsB - startsA;
-    }
+    const na = normalizeText(a.n);
+    const nb = normalizeText(b.n);
+    const startsA = na.startsWith(rawTerms[0]) ? 1 : 0;
+    const startsB = nb.startsWith(rawTerms[0]) ? 1 : 0;
+    if (startsA !== startsB) return startsB - startsA;
     if (freqA !== freqB) return freqB - freqA;
     if (Boolean(a.isCustom) !== Boolean(b.isCustom)) return a.isCustom ? -1 : 1;
     return 0;
   });
 
   return filtered;
+}
+
+// Pre-filtra solo los candidatos del catálogo relevantes al texto del usuario (evita que la IA alucine alimentos no mencionados)
+export function filterCatalogForMealText(text, customFoods = [], maxItems = 22) {
+  const all = [
+    ...(Array.isArray(customFoods) ? customFoods.map(f => ({ ...f, isCustom: true })) : []),
+    ...FOODS_DB
+  ];
+  const tokens = extractMealTokens(text);
+  if (!tokens.length) return [];
+
+  const scored = [];
+  all.forEach(f => {
+    const nameNorm = normalizeText(f.n);
+    const hay = nameNorm + ' ' + normalizeText(f.c + ' ' + (f.state || ''));
+    let score = 0;
+    tokens.forEach(t => {
+      if (t.length < 3) return;
+      if (tokenMatchesHay(t, nameNorm)) score += 3;
+      else if (tokenMatchesHay(t, hay)) score += 1;
+    });
+    if (score > 0) scored.push({ f, score });
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  const picked = scored.slice(0, maxItems).map(x => x.f);
+  // Si el usuario mencionó frito/guisado/aceite/sal, asegura incluir f_aceite_cdita o f_sal_pizca
+  const normAll = normalizeText(text);
+  if (/(aceite|guisad|revuelt|estrellad|frit|dorad|mantequilla)/.test(normAll)) {
+    const oil = all.find(f => f.id === 'f_aceite_cdita');
+    if (oil && !picked.some(p => p.id === oil.id)) picked.push(oil);
+  }
+  if (/(sal|consome|soya|maggi|tajin|valentina)/.test(normAll)) {
+    ['f_sal_pizca', 'f_consome_pollo', 'f_salsa_soya', 'f_salsa_valentina', 'f_tajin'].forEach(id => {
+      const it = all.find(f => f.id === id);
+      if (it && !picked.some(p => p.id === it.id)) picked.push(it);
+    });
+  }
+  return picked.map(f => ({ id: f.id, n: f.n, u: f.u }));
 }
 
 export function computeAtwaterKcal(prot, carbs, fat) {
