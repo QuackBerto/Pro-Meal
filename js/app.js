@@ -136,6 +136,7 @@ const state = {
   parsedMealConf: 'MEDIA',
   parsedMealMult: 1,
   parsedMealRawText: '',
+  parsedMealMeta: null,
   textCalcOrigin: 'auto',
   voiceRecog: null,
   isListening: false,
@@ -1837,16 +1838,28 @@ async function parseMealWithExactDB(clarification) {
     if (state.textCalcOrigin && state.textCalcOrigin !== 'auto') context.origin = state.textCalcOrigin;
     if (clarification) context.clarification = String(clarification).trim();
 
-    const res = await fetch(state.gasUrl, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'estimateMealText', userId: state.currentUserId, text, context })
-    });
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = ctrl ? setTimeout(() => ctrl.abort(), 22000) : null;
+    const tClientStart = Date.now();
+    let res;
+    try {
+      res = await fetch(state.gasUrl, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'estimateMealText', userId: state.currentUserId, text, context }),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
     const rawText = await res.text();
     let data = null;
     try { data = JSON.parse(rawText); } catch {}
     if (!data || data.status !== 'ok' || !data.est) {
-      throw new Error(data?.message || 'La IA no devolvió una respuesta válida. Revisa que publicaste la versión v15.6 en Apps Script.');
+      throw new Error(data?.message || 'La IA no devolvió una respuesta válida. Revisa que publicaste la versión v15.7 en Apps Script.');
     }
+    const elapsedMs = Date.now() - tClientStart;
+    state.parsedMealMeta = data.meta || { model: 'Gemini', ms: elapsedMs, cached: false };
+    state.parsedMealMeta.clientMs = elapsedMs;
 
     const est = data.est;
     const rawList = Array.isArray(est.desglose) && est.desglose.length
@@ -1877,7 +1890,9 @@ async function parseMealWithExactDB(clarification) {
     state.parsedMealConf = String(est.confianza || 'MEDIA').toUpperCase();
     renderParsedVoicePreview();
   } catch (err) {
-    const msg = err?.message || 'Error consultando la IA';
+    const msg = err?.name === 'AbortError'
+      ? 'La consulta tardó más de 22s (posible saturación de Google o versión vieja en Apps Script). Toca Reintentar.'
+      : (err?.message || 'Error consultando la IA');
     if (previewBox) {
       previewBox.innerHTML = `<div class="card-soft p-3 text-xs text-rose-400 space-y-2"><p>❌ ${escapeHtml(msg)}</p><button type="button" onclick="window.app.parseMealWithExactDB()" class="pressable px-3 py-1.5 rounded-lg card text-main font-bold">🔄 Reintentar</button></div>`;
       previewBox.classList.remove('hidden');
@@ -1985,7 +2000,10 @@ function renderParsedVoicePreview() {
     <div class="card p-3.5 space-y-2.5 border border-emerald-500/35">
       <div class="flex items-center justify-between gap-2">
         <strong class="text-sm text-main leading-tight">${escapeHtml(title)}</strong>
-        ${confidenceBadgeHtml(state.parsedMealConf)}
+        <div class="flex items-center gap-1 shrink-0">
+          ${state.parsedMealMeta ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-400 tabular-nums">⚡ ${((state.parsedMealMeta.clientMs || state.parsedMealMeta.ms || 0) / 1000).toFixed(1)}s</span>` : ''}
+          ${confidenceBadgeHtml(state.parsedMealConf)}
+        </div>
       </div>
       <div class="grid grid-cols-5 gap-1 text-center">
         <div class="card-soft p-1.5"><span class="text-[9px] text-muted block">Kcal</span><strong class="text-xs sm:text-sm text-main tabular-nums">${tot.kcal}</strong></div>

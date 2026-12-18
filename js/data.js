@@ -1,4 +1,4 @@
-// Datos base de NutriPlan Pro v15.6
+// Datos base de NutriPlan Pro v15.7
 export const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzaNefAA9szElDITz1Im4eS6RmlrbGv9sbC6gm3_flGa9aG_yYLmSJGJs3BJFbgKX9QOg/exec';
 
 export const DEFAULT_USERS = [
